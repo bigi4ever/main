@@ -18,6 +18,7 @@ STOCK_COLUMNS = {
     "signal": "המלצה",
     "price": "מחיר",
     "currency": "מטבע",
+    "price_time": "זמן השער",
     "target_mean": "יעד ממוצע",
     "upside": "אפסייד",
     "rec_mean": "קונצנזוס (1-5)",

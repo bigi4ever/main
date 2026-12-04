@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import time
+from datetime import datetime
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 from typing import Callable
@@ -75,8 +76,11 @@ def fetch_closes(tickers: list[str], period: str = "6mo") -> dict[str, pd.Series
     out: dict[str, pd.Series] = {}
     for i in range(0, len(tickers), 100):
         chunk = tickers[i:i + 100]
-        df = yf.download(chunk, period=period, interval="1d", auto_adjust=True,
-                         group_by="ticker", progress=False, threads=True)
+        try:
+            df = yf.download(chunk, period=period, interval="1d", auto_adjust=True,
+                             group_by="ticker", progress=False, threads=True)
+        except Exception:  # rate limit / network: these tickers get flagged stale
+            continue
         if df is None or df.empty:
             continue
         for t in chunk:
@@ -90,6 +94,70 @@ def fetch_closes(tickers: list[str], period: str = "6mo") -> dict[str, pd.Series
     return out
 
 
+def fetch_live(tickers: list[str], workers: int = 8) -> dict[str, tuple[float, pd.Timestamp]]:
+    """Latest traded price and its time (local clock) for each ticker.
+
+    Uses today's 5-minute bars (one batched request). Tickers missing there are
+    asked for their last price one by one. Nothing here is ever read from the cache.
+    """
+    import yfinance as yf
+
+    out: dict[str, tuple[float, pd.Timestamp]] = {}
+    for i in range(0, len(tickers), 100):
+        chunk = tickers[i:i + 100]
+        try:
+            df = yf.download(chunk, period="5d", interval="5m", auto_adjust=False,
+                             group_by="ticker", progress=False, threads=True)
+        except Exception:
+            df = None
+        if df is None or df.empty:
+            continue
+        for t in chunk:
+            try:
+                s = (df[t]["Close"] if isinstance(df.columns, pd.MultiIndex) else df["Close"]).dropna()
+            except KeyError:
+                continue
+            if len(s):
+                out[t] = (float(s.iloc[-1]), _local_time(s.index[-1]))
+
+    missing = [t for t in tickers if t not in out]
+
+    def last_price(t):
+        try:
+            v = yf.Ticker(t).fast_info["lastPrice"]
+            return t, float(v) if v and v == v else None
+        except Exception:
+            return t, None
+
+    if missing:
+        with ThreadPoolExecutor(max_workers=workers) as ex:
+            for t, v in ex.map(last_price, missing):
+                if v:
+                    out[t] = (v, pd.Timestamp.now())
+    return out
+
+
+def _local_time(ts) -> pd.Timestamp:
+    ts = pd.Timestamp(ts)
+    if ts.tzinfo is not None:
+        ts = ts.tz_convert(datetime.now().astimezone().tzinfo).tz_localize(None)
+    return ts
+
+
+def _with_live(close: pd.Series | None, live_raw: float | None, live_time) -> pd.Series | None:
+    """Daily closes where the last bar is the live price (so RSI uses it too)."""
+    if live_raw is None:
+        return close
+    if close is None or not len(close):
+        return pd.Series([live_raw], index=[pd.Timestamp(live_time).normalize()])
+    close = close.copy()
+    if pd.Timestamp(close.index[-1]).date() >= pd.Timestamp(live_time).date():
+        close.iloc[-1] = live_raw
+    else:
+        close.loc[pd.Timestamp(live_time).normalize()] = live_raw
+    return close
+
+
 def collect(universe: dict[str, list[str]], rsi_period: int = 14, workers: int = 8,
             cache_hours: float = 12, progress: Progress | None = None) -> pd.DataFrame:
     """Build one row per stock with the raw data needed for scoring."""
@@ -100,6 +168,9 @@ def collect(universe: dict[str, list[str]], rsi_period: int = 14, workers: int =
     if progress:
         progress(0, total, "מוריד מחירים היסטוריים...")
     closes = fetch_closes(tickers)
+    if progress:
+        progress(0, total, "מוריד שערים עדכניים...")
+    live = fetch_live(tickers)
 
     rows: dict[str, dict] = {}
     done = 1
@@ -116,9 +187,16 @@ def collect(universe: dict[str, list[str]], rsi_period: int = 14, workers: int =
             # The price history is downloaded fresh on every scan, while `info` may come
             # from the 12-hour cache. So the live price is the last bar of the history
             # (during trading hours Yahoo includes today's bar, ~15-20 min delayed).
+            live_raw, live_time = live.get(t, (None, None))
+            close = _with_live(close, live_raw, live_time)
             raw_last = float(close.iloc[-1]) if close is not None and len(close) else None
             div = history_divisor(raw_last, quote, default=100 if raw_currency == "ILA" else 1)
+            # Fresh price: live quote, else today's daily bar. Only if both failed do we
+            # fall back to the (possibly cached) info quote, and flag it as stale.
             price = raw_last / div if raw_last else quote
+            stale = raw_last is None
+            if close is not None:
+                close = close / div
             _, _, targets, _ = normalize_units(price, None, targets, currency)  # re-check vs final price
             error = info.get("error")
             if error is None and price is None:
@@ -132,7 +210,8 @@ def collect(universe: dict[str, list[str]], rsi_period: int = 14, workers: int =
                 "yahoo_sector": info.get("sector"),
                 "currency": currency,
                 "price": price,
-                "price_time": _last_time(close),
+                "price_time": live_time if live_raw is not None else _last_time(close),
+                "price_stale": stale,
                 "price_div": div,
                 "target_mean": targets["targetMeanPrice"],
                 "target_high": targets["targetHighPrice"],
@@ -164,21 +243,28 @@ def history_divisor(raw_last: float | None, quote: float | None, default: float)
 
 
 def refresh_prices(raw: pd.DataFrame, rsi_period: int = 14) -> pd.DataFrame:
-    """Re-download only the price history (one batched request, a few seconds) and
-    update price, RSI and monthly change. Analyst data is kept as it is."""
+    """Re-download only prices (two batched requests, a few seconds) and update
+    price, RSI and monthly change. Analyst data is kept as it is. A stock whose
+    price could not be downloaded keeps its old values and is flagged stale."""
     out = raw.copy()
-    closes = fetch_closes(out["ticker"].tolist())
+    tickers = out["ticker"].tolist()
+    closes = fetch_closes(tickers)
+    live = fetch_live(tickers)
     if "price_div" in out:
         div = out["price_div"]
     else:
         div = out["ticker"].map(lambda t: 100 if is_tase(t) else 1)
+    out["price_stale"] = True
+    out["price_time"] = out.get("price_time", pd.Series(None, index=out.index)).astype(object)
     for i, t in out["ticker"].items():
-        close = closes.get(t)
+        live_raw, live_time = live.get(t, (None, None))
+        close = _with_live(closes.get(t), live_raw, live_time)
         if close is None or not len(close):
-            continue  # keep the previous values if this one failed
+            continue  # keep the previous values; stays flagged as stale
         close = close / float(div.get(i, 1) or 1)
         out.at[i, "price"] = float(close.iloc[-1])
-        out.at[i, "price_time"] = _last_time(close)
+        out.at[i, "price_time"] = live_time if live_raw is not None else _last_time(close)
+        out.at[i, "price_stale"] = False
         out.at[i, "rsi"] = last_rsi(close, rsi_period)
         out.at[i, "change_1m"] = _pct_change(close, 21)
     return out

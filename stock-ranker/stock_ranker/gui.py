@@ -17,6 +17,14 @@ ALL = "כל הסקטורים"
 AUTO_MINUTES = 15
 
 
+def _when(v) -> str:
+    """Price time: HH:MM if today, else day/month."""
+    if v is None or (isinstance(v, float) and v != v) or v is pd.NaT:
+        return "-"
+    ts = pd.Timestamp(v)
+    return ts.strftime("%H:%M") if ts.date() == datetime.now().date() else ts.strftime("%d/%m")
+
+
 def _make_rtl():
     """Windows draws Hebrew right-to-left by itself. Tk on Linux/Mac does not,
     so there we reorder the text with python-bidi (if installed)."""
@@ -47,12 +55,13 @@ T = _make_rtl()
 STOCK_VIEW = [  # (column, width, formatter)
     ("rank", 45, lambda v: f"{int(v)}" if pd.notna(v) else "-"),
     ("ticker", 85, str),
-    ("name", 175, str),
+    ("name", 125, str),
     ("market", 50, str),
     ("sector", 105, lambda v: universe.SECTOR_HE.get(v, v)),
     ("score", 50, lambda v: f"{v:.1f}" if pd.notna(v) else "-"),
     ("signal", 85, str),
     ("price", 70, lambda v: f"{v:,.2f}" if pd.notna(v) else "-"),
+    ("price_time", 55, lambda v: _when(v)),
     ("currency", 40, lambda v: report.CURRENCY.get(v, v) if isinstance(v, str) else "-"),
     ("target_mean", 75, lambda v: f"{v:,.2f}" if pd.notna(v) else "-"),
     ("upside", 65, lambda v: f"{v:+.1%}" if pd.notna(v) else "-"),
@@ -61,7 +70,7 @@ STOCK_VIEW = [  # (column, width, formatter)
     ("rsi", 45, lambda v: f"{v:.1f}" if pd.notna(v) else "-"),
     ("rsi_zone", 75, lambda v: v or "-"),
     ("basis", 100, lambda v: v or "-"),
-    ("change_1m", 75, lambda v: f"{v:+.1%}" if pd.notna(v) else "-"),
+    ("change_1m", 70, lambda v: f"{v:+.1%}" if pd.notna(v) else "-"),
 ]
 
 SECTOR_VIEW = [
@@ -219,6 +228,7 @@ class App(tk.Tk):
         tree.tag_configure("buy", background="#e6f7e6")
         tree.tag_configure("weak", background="#fde2e2")
         tree.tag_configure("na", foreground="#999")
+        tree.tag_configure("stale", foreground="#b00000")
         sb = ttk.Scrollbar(frame, orient="vertical", command=tree.yview)
         tree.configure(yscrollcommand=sb.set)
         sb.pack(side="right", fill="y")
@@ -351,6 +361,11 @@ class App(tk.Tk):
         ranked = int(self.scored["score"].notna().sum())
         errors = int(self.raw["error"].notna().sum()) if "error" in self.raw else 0
         msg = f"דורגו {ranked} מתוך {len(self.scored)} מניות  ·  שערים עודכנו ב-{datetime.now():%H:%M:%S}"
+        stale = self.raw[self.raw.get("price_stale", False) == True]  # noqa: E712
+        stale = stale[stale["error"].isna()] if "error" in stale else stale
+        if len(stale):
+            names = " ".join(stale["ticker"].head(6))
+            msg += f"  ·  אזהרה: השער לא התעדכן ב-{len(stale)} מניות ({names}{' ...' if len(stale) > 6 else ''}). נסו שוב בעוד דקה"
         if errors:
             failed = self.raw.loc[self.raw["error"].notna(), "ticker"].tolist()
             msg += f"  ·  לא נמצאו: {' '.join(failed[:8])}{' ...' if len(failed) > 8 else ''}"
@@ -386,6 +401,9 @@ class App(tk.Tk):
         df = df.sort_values(col, ascending=asc, na_position="last", key=lambda s: s.astype(str).str.lower() if s.dtype == object else s)
         for _, r in df.iterrows():
             s = r["score"]
+            if r.get("price_stale") is True:
+                tree.insert("", "end", values=[T(fmt(r[c])) for c, _, fmt in STOCK_VIEW], tags=("stale",))
+                continue
             tag = "na" if pd.isna(s) else "strong" if s >= 75 else "buy" if s >= 60 else "weak" if s < 30 else ""
             tree.insert("", "end", values=[T(fmt(r[c])) for c, _, fmt in STOCK_VIEW], tags=(tag,))
 

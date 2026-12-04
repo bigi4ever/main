@@ -264,3 +264,58 @@ def test_history_divisor():
     assert hd(50, 50.0, 100) == 1          # history already in shekels
     assert hd(101, 100.0, 1) == 1
     assert hd(None, 50.0, 100) == 100 and hd(5000, None, 100) == 100
+
+
+def test_failed_price_download_is_flagged_not_silent(monkeypatch, tmp_path):
+    """If Yahoo refuses the price download, we must not silently show an old price."""
+    monkeypatch.setattr(data, "CACHE_DIR", tmp_path)
+    idx = pd.date_range("2026-01-01", periods=40, freq="B")
+    state = {"fail": False, "price": 100.0}
+    fake = types.ModuleType("yfinance")
+
+    def download(tickers, **kw):
+        if state["fail"]:
+            raise RuntimeError("Too Many Requests. Rate limited.")
+        return pd.DataFrame({(t, "Close"): np.r_[np.full(39, 90.0), state["price"]] for t in tickers}, index=idx)
+
+    class Ticker:
+        def __init__(self, t):
+            self.info = dict(currentPrice=95.0, targetMeanPrice=120, recommendationMean=2, numberOfAnalystOpinions=10)
+            self.fast_info = {"lastPrice": None if state["fail"] else state["price"]}
+
+    fake.download, fake.Ticker = download, Ticker
+    monkeypatch.setitem(sys.modules, "yfinance", fake)
+    raw = data.collect({"S": ["AAA"]})
+    assert raw.loc[0, "price"] == 100 and not raw.loc[0, "price_stale"]
+
+    state.update(fail=True, price=130.0)
+    new = data.refresh_prices(raw)
+    assert new.loc[0, "price_stale"] and new.loc[0, "price"] == 100   # kept, but flagged
+    again = data.collect({"S": ["AAA"]})                               # info is cached
+    assert again.loc[0, "price_stale"] and again.loc[0, "price"] == 95.0
+
+    state["fail"] = False
+    ok = data.refresh_prices(new)
+    assert ok.loc[0, "price"] == 130 and not ok.loc[0, "price_stale"]
+
+
+def test_live_price_overrides_daily_bar(monkeypatch, tmp_path):
+    monkeypatch.setattr(data, "CACHE_DIR", tmp_path)
+    daily = pd.date_range("2026-11-01", periods=30, freq="B")
+    intraday = pd.date_range("2026-12-11 14:30", periods=6, freq="5min", tz="America/New_York")
+    fake = types.ModuleType("yfinance")
+
+    def download(tickers, interval="1d", **kw):
+        if interval == "5m":
+            return pd.DataFrame({(t, "Close"): np.linspace(140, 139, 6) for t in tickers}, index=intraday)
+        return pd.DataFrame({(t, "Close"): np.full(30, 150.0) for t in tickers}, index=daily)
+
+    class Ticker:
+        def __init__(self, t):
+            self.info = dict(currentPrice=150.0, targetMeanPrice=200, recommendationMean=2, numberOfAnalystOpinions=10)
+
+    fake.download, fake.Ticker = download, Ticker
+    monkeypatch.setitem(sys.modules, "yfinance", fake)
+    r = data.collect({"S": ["NVDA"]}).iloc[0]
+    assert r["price"] == 139.0 and not r["price_stale"]
+    assert pd.Timestamp(r["price_time"]).tzinfo is None
