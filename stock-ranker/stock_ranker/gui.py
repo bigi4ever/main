@@ -1,0 +1,366 @@
+"""Desktop window (tkinter, ships with Python - nothing extra to install)."""
+from __future__ import annotations
+
+import queue
+import sys
+import threading
+import tkinter as tk
+import webbrowser
+from datetime import datetime
+from tkinter import filedialog, messagebox, ttk
+
+import pandas as pd
+
+from . import data, report, scoring, universe
+
+ALL = "כל הסקטורים"
+
+
+def _make_rtl():
+    """Windows draws Hebrew right-to-left by itself. Tk on Linux/Mac does not,
+    so there we reorder the text with python-bidi (if installed)."""
+    if sys.platform.startswith("win"):
+        return lambda s: s
+    try:
+        try:
+            from bidi import get_display
+        except ImportError:
+            from bidi.algorithm import get_display
+    except ImportError:
+        return lambda s: s
+    mirror = str.maketrans("()[]{}<>", ")(][}{><")
+    # some python-bidi versions skip bracket mirroring; detect once and fix
+    needs_mirror = get_display("\u05d0(\u05d1)", base_dir="R") == ")\u05d1(\u05d0"
+
+    def rtl(s):
+        if not isinstance(s, str) or not any("\u0590" <= ch <= "\u05ff" for ch in s):
+            return s
+        out = get_display(s, base_dir="R")
+        return out.translate(mirror) if needs_mirror else out
+
+    return rtl
+
+
+T = _make_rtl()
+
+STOCK_VIEW = [  # (column, width, formatter)
+    ("rank", 55, lambda v: f"{int(v)}" if pd.notna(v) else "-"),
+    ("ticker", 70, str),
+    ("name", 190, str),
+    ("sector", 240, universe.sector_label),
+    ("score", 60, lambda v: f"{v:.1f}" if pd.notna(v) else "-"),
+    ("signal", 105, str),
+    ("price", 75, lambda v: f"{v:,.2f}" if pd.notna(v) else "-"),
+    ("target_mean", 80, lambda v: f"{v:,.2f}" if pd.notna(v) else "-"),
+    ("upside", 70, lambda v: f"{v:+.1%}" if pd.notna(v) else "-"),
+    ("rec_mean", 95, lambda v: f"{v:.2f}" if pd.notna(v) else "-"),
+    ("analysts", 70, lambda v: f"{int(v)}" if pd.notna(v) else "-"),
+    ("rsi", 55, lambda v: f"{v:.1f}" if pd.notna(v) else "-"),
+    ("rsi_zone", 90, lambda v: v or "-"),
+    ("change_1m", 85, lambda v: f"{v:+.1%}" if pd.notna(v) else "-"),
+]
+
+SECTOR_VIEW = [
+    ("sector", 230, universe.sector_label),
+    ("stocks", 60, str),
+    ("avg_score", 90, lambda v: f"{v:.1f}"),
+    ("median_upside", 110, lambda v: f"{v:+.1%}" if pd.notna(v) else "-"),
+    ("avg_rsi", 90, lambda v: f"{v:.1f}" if pd.notna(v) else "-"),
+    ("oversold", 90, str),
+    ("top_pick", 110, str),
+]
+
+
+class App(tk.Tk):
+    def __init__(self):
+        super().__init__()
+        self.title(T("דירוג מניות: אנליסטים + RSI"))
+        self.geometry("1350x760")
+        self.raw: pd.DataFrame | None = None
+        self.scored: pd.DataFrame | None = None
+        self.sectors: pd.DataFrame | None = None
+        self.q: queue.Queue = queue.Queue()
+        self.sort_state: tuple[str, bool] = ("rank", True)
+        self._build()
+
+    # ---------- layout ----------
+    def _build(self):
+        style = ttk.Style(self)
+        if "clam" in style.theme_names():
+            style.theme_use("clam")
+        style.configure("Treeview", rowheight=24)
+        style.configure("Big.TButton", font=("Segoe UI", 11, "bold"), padding=6)
+
+        top = ttk.Frame(self, padding=8)
+        top.pack(fill="x")
+
+        # Sectors (right side, since the UI is Hebrew)
+        sec = ttk.LabelFrame(top, text=T("סקטורים לסריקה"), padding=6)
+        sec.pack(side="right", fill="y")
+        self.sector_vars: dict[str, tk.BooleanVar] = {}
+        for i, (en, he) in enumerate(universe.SECTOR_HE.items()):
+            v = tk.BooleanVar(value=True)
+            self.sector_vars[en] = v
+            ttk.Checkbutton(sec, text=T(he), variable=v).grid(row=i % 6, column=1 - i // 6, sticky="e", padx=4)
+        btns = ttk.Frame(sec)
+        btns.grid(row=6, column=0, columnspan=2, pady=(4, 0))
+        ttk.Button(btns, text=T("הכול"), command=lambda: self._all_sectors(True)).pack(side="right", padx=2)
+        ttk.Button(btns, text=T("כלום"), command=lambda: self._all_sectors(False)).pack(side="right", padx=2)
+
+        # Source + weights
+        cfg = ttk.LabelFrame(top, text=T("הגדרות"), padding=6)
+        cfg.pack(side="right", fill="y", padx=8)
+        self.source = tk.StringVar(value="sp500")
+        ttk.Radiobutton(cfg, text=T("כל מניות S&P 500"), value="sp500", variable=self.source).grid(row=0, column=1, sticky="e")
+        ttk.Radiobutton(cfg, text=T("מניות גדולות בלבד (מהיר)"), value="builtin", variable=self.source).grid(row=1, column=1, sticky="e")
+        ttk.Label(cfg, text=T("מניות ספציפיות:")).grid(row=2, column=1, sticky="e")
+        self.tickers_entry = ttk.Entry(cfg, width=26)
+        self.tickers_entry.grid(row=3, column=0, columnspan=2, sticky="we")
+        ttk.Label(cfg, text=T("(למשל: TEVA NVDA ESLT, ריק = לפי סקטורים)"), foreground="#666").grid(row=4, column=0, columnspan=2, sticky="e")
+
+        wts = ttk.LabelFrame(top, text=T("משקלים בציון"), padding=6)
+        wts.pack(side="right", fill="y")
+        self.w_upside = tk.IntVar(value=40)
+        self.w_rating = tk.IntVar(value=35)
+        self.w_rsi = tk.IntVar(value=25)
+        self.min_analysts = tk.IntVar(value=3)
+        self.rsi_period = tk.IntVar(value=14)
+        for r, (label, var, hi) in enumerate([
+            ("אפסייד ליעד", self.w_upside, 100),
+            ("המלצת אנליסטים", self.w_rating, 100),
+            ("RSI", self.w_rsi, 100),
+            ("מינימום אנליסטים", self.min_analysts, 50),
+            ("תקופת RSI (ימים)", self.rsi_period, 50),
+        ]):
+            ttk.Label(wts, text=T(label)).grid(row=r, column=1, sticky="e", padx=4)
+            ttk.Spinbox(wts, from_=0 if hi == 100 else 1, to=hi, textvariable=var, width=5).grid(row=r, column=0)
+
+        # Actions
+        act = ttk.Frame(top, padding=6)
+        act.pack(side="right", fill="both", expand=True)
+        self.scan_btn = ttk.Button(act, text=T("סרוק ודרג"), style="Big.TButton", command=self.start_scan)
+        self.scan_btn.pack(fill="x", pady=2)
+        ttk.Button(act, text=T("חשב ציון מחדש (בלי להוריד)"), command=self.rescore).pack(fill="x", pady=2)
+        ttk.Button(act, text=T("ייצוא לאקסל"), command=self.export).pack(fill="x", pady=2)
+        self.fresh = tk.BooleanVar(value=False)
+        ttk.Checkbutton(act, text=T("להתעלם מנתונים שמורים"), variable=self.fresh).pack(anchor="e")
+        self.progress = ttk.Progressbar(act, mode="determinate")
+        self.progress.pack(fill="x", pady=(8, 2))
+        self.status = tk.StringVar(value=T("בחרו סקטורים ולחצו 'סרוק ודרג'"))
+        ttk.Label(act, textvariable=self.status, anchor="e", wraplength=330).pack(fill="x")
+
+        # Results
+        nb = ttk.Notebook(self)
+        nb.pack(fill="both", expand=True, padx=8, pady=(0, 8))
+
+        f1 = ttk.Frame(nb)
+        nb.add(f1, text=T("  דירוג מניות  "))
+        bar = ttk.Frame(f1)
+        bar.pack(fill="x", pady=4)
+        self.filter_sector = tk.StringVar(value=T(ALL))
+        self.filter_box = ttk.Combobox(bar, textvariable=self.filter_sector, values=[T(ALL)], state="readonly", width=34)
+        self.filter_box.pack(side="right", padx=4)
+        self.filter_box.bind("<<ComboboxSelected>>", lambda e: self.fill_stocks())
+        ttk.Label(bar, text=T("סינון:")).pack(side="right")
+        self.only_ranked = tk.BooleanVar(value=True)
+        ttk.Checkbutton(bar, text=T("רק מניות עם ציון"), variable=self.only_ranked, command=self.fill_stocks).pack(side="right", padx=12)
+        ttk.Label(bar, text=T("לחיצה כפולה פותחת את המניה ב-Yahoo Finance"), foreground="#666").pack(side="left", padx=4)
+        self.stock_tree = self._tree(f1, STOCK_VIEW, report.STOCK_COLUMNS, sortable=True)
+        self.stock_tree.bind("<Double-1>", self._open_yahoo)
+
+        f2 = ttk.Frame(nb)
+        nb.add(f2, text=T("  סקטורים  "))
+        self.sector_tree = self._tree(f2, SECTOR_VIEW, report.SECTOR_COLUMNS)
+
+        f3 = ttk.Frame(nb, padding=12)
+        nb.add(f3, text=T("  איך מחושב הציון  "))
+        txt = tk.Text(f3, wrap="word", font=("Segoe UI", 11), relief="flat")
+        txt.insert("1.0", "\n".join(T(line) for line in HELP_TEXT.splitlines()))
+        txt.tag_configure("r", justify="right")
+        txt.tag_add("r", "1.0", "end")
+        txt.configure(state="disabled")
+        txt.pack(fill="both", expand=True)
+
+    def _tree(self, parent, view, names, sortable=False) -> ttk.Treeview:
+        frame = ttk.Frame(parent)
+        frame.pack(fill="both", expand=True)
+        cols = [c for c, _, _ in view]
+        tree = ttk.Treeview(frame, columns=cols, show="headings", displaycolumns=cols[::-1])
+        for c, width, _ in view:
+            cmd = (lambda c=c: self._sort(c)) if sortable else ""
+            tree.heading(c, text=T(names.get(c, c)), command=cmd)
+            tree.column(c, width=width, anchor="center", stretch=c in ("name", "sector"))
+        tree.tag_configure("strong", background="#c8f0c8")
+        tree.tag_configure("buy", background="#e6f7e6")
+        tree.tag_configure("weak", background="#fde2e2")
+        tree.tag_configure("na", foreground="#999")
+        sb = ttk.Scrollbar(frame, orient="vertical", command=tree.yview)
+        tree.configure(yscrollcommand=sb.set)
+        sb.pack(side="right", fill="y")
+        tree.pack(side="left", fill="both", expand=True)
+        return tree
+
+    # ---------- actions ----------
+    def _status(self, text: str):
+        self.status.set(T(text))
+
+    def _all_sectors(self, on: bool):
+        for v in self.sector_vars.values():
+            v.set(on)
+
+    def _weights(self) -> scoring.Weights:
+        return scoring.Weights(upside=self.w_upside.get(), rating=self.w_rating.get(), rsi=self.w_rsi.get(),
+                               min_analysts=self.min_analysts.get())
+
+    def start_scan(self):
+        tickers = self.tickers_entry.get().upper().replace(",", " ").split()
+        chosen = [s for s, v in self.sector_vars.items() if v.get()]
+        if not tickers and not chosen:
+            messagebox.showwarning(T("אין מה לסרוק"), T("בחרו לפחות סקטור אחד או הקלידו מניות"))
+            return
+        self.scan_btn.configure(state="disabled")
+        self._status("טוען רשימת מניות...")
+        args = (tickers, chosen, self.source.get(), self.rsi_period.get(), 0 if self.fresh.get() else 12)
+        threading.Thread(target=self._scan_worker, args=args, daemon=True).start()
+        self.after(150, self._poll)
+
+    def _scan_worker(self, tickers, chosen, source, rsi_period, cache_hours):
+        try:
+            if tickers:
+                uni, src = {"Custom": tickers}, "רשימה אישית"
+            else:
+                uni, src = universe.get_universe(source)
+                uni = {k: v for k, v in uni.items() if k in chosen}
+            self.q.put(("status", f"סורק {sum(map(len, uni.values()))} מניות ({src})"))
+            raw = data.collect(uni, rsi_period=rsi_period, cache_hours=cache_hours,
+                               progress=lambda d, t, l: self.q.put(("progress", d, t, l)))
+            if tickers:  # put custom tickers in their real sector
+                raw = universe.assign_real_sectors(raw)
+            self.q.put(("done", raw))
+        except Exception as e:
+            self.q.put(("error", str(e)))
+
+    def _poll(self):
+        try:
+            while True:
+                msg = self.q.get_nowait()
+                if msg[0] == "status":
+                    self._status(msg[1])
+                elif msg[0] == "progress":
+                    _, d, t, label = msg
+                    self.progress.configure(maximum=t, value=d)
+                    self._status(f"{d}/{t}  {label}")
+                elif msg[0] == "done":
+                    self.raw = msg[1]
+                    self.scan_btn.configure(state="normal")
+                    self.rescore()
+                    return
+                elif msg[0] == "error":
+                    self.scan_btn.configure(state="normal")
+                    self._status("שגיאה")
+                    messagebox.showerror(T("שגיאה בסריקה"), T(msg[1]))
+                    return
+        except queue.Empty:
+            pass
+        self.after(150, self._poll)
+
+    def rescore(self):
+        if self.raw is None or self.raw.empty:
+            self._status("אין נתונים. סרקו קודם.")
+            return
+        self.scored = scoring.score(self.raw, self._weights())
+        self.sectors = scoring.sector_summary(self.scored)
+        ranked = int(self.scored["score"].notna().sum())
+        errors = int(self.raw["error"].notna().sum()) if "error" in self.raw else 0
+        msg = f"דורגו {ranked} מתוך {len(self.scored)} מניות  ·  {datetime.now():%H:%M}"
+        if errors:
+            msg += f"  ·  {errors} נכשלו בהורדה"
+        self._status(msg)
+        secs = sorted(self.scored["sector"].unique())
+        self.filter_box.configure(values=[T(ALL)] + [T(universe.sector_label(s)) for s in secs])
+        self._sector_by_label = {T(universe.sector_label(s)): s for s in secs}
+        self.sort_state = ("rank", True)
+        self.fill_stocks()
+        self.fill_sectors()
+
+    def fill_stocks(self):
+        tree = self.stock_tree
+        tree.delete(*tree.get_children())
+        if self.scored is None:
+            return
+        df = self.scored
+        label = self.filter_sector.get()
+        if label != T(ALL) and label in getattr(self, "_sector_by_label", {}):
+            df = df[df["sector"] == self._sector_by_label[label]]
+            df = df.assign(rank=df["sector_rank"])
+        if self.only_ranked.get():
+            df = df[df["score"].notna()]
+        col, asc = self.sort_state
+        df = df.sort_values(col, ascending=asc, na_position="last", key=lambda s: s.astype(str).str.lower() if s.dtype == object else s)
+        for _, r in df.iterrows():
+            s = r["score"]
+            tag = "na" if pd.isna(s) else "strong" if s >= 75 else "buy" if s >= 60 else "weak" if s < 30 else ""
+            tree.insert("", "end", values=[T(fmt(r[c])) for c, _, fmt in STOCK_VIEW], tags=(tag,))
+
+    def fill_sectors(self):
+        tree = self.sector_tree
+        tree.delete(*tree.get_children())
+        for _, r in self.sectors.iterrows():
+            tree.insert("", "end", values=[T(fmt(r[c])) for c, _, fmt in SECTOR_VIEW])
+
+    def _sort(self, col):
+        cur, asc = self.sort_state
+        default_asc = col in ("rank", "ticker", "name", "sector", "rec_mean", "rsi")
+        self.sort_state = (col, not asc if cur == col else default_asc)
+        self.fill_stocks()
+
+    def _open_yahoo(self, _event):
+        sel = self.stock_tree.selection()
+        if sel:
+            ticker = self.stock_tree.item(sel[0], "values")[1]  # values keep logical order
+            webbrowser.open(f"https://finance.yahoo.com/quote/{ticker}/analysis")
+
+    def export(self):
+        if self.scored is None:
+            messagebox.showinfo(T("אין נתונים"), T("סרקו קודם"))
+            return
+        path = filedialog.asksaveasfilename(
+            defaultextension=".xlsx", initialfile=f"stock_ranking_{datetime.now():%Y%m%d_%H%M}.xlsx",
+            filetypes=[("Excel", "*.xlsx"), ("CSV", "*.csv")])
+        if path:
+            report.export(self.scored, self.sectors, path)
+            self._status(f"נשמר: {path}")
+
+
+HELP_TEXT = """הציון (0 עד 100) הוא ממוצע משוקלל של שלושה רכיבים:
+
+1. אפסייד ליעד האנליסטים
+המרחק בין המחיר הנוכחי למחיר היעד הממוצע של האנליסטים.
+ירידה של 20% ומטה = 0 נקודות, עלייה של 40% ומעלה = 100 נקודות.
+
+2. המלצת האנליסטים (קונצנזוס)
+בסולם של Yahoo: 1 = קנייה חזקה, 3 = החזק, 5 = מכירה.
+1 = 100 נקודות, 3 = 50 נקודות, 5 = 0 נקודות.
+
+3. RSI (מדד עוצמה יחסית, 14 ימים כברירת מחדל)
+RSI נמוך מ-30 (מכירת יתר) נחשב הזדמנות קנייה = 100 נקודות.
+בין 30 ל-70 הציון יורד בהדרגה מ-100 ל-30.
+מעל 70 (קניית יתר) הציון יורד עד 0 ב-RSI של 85.
+
+תיקון לפי מספר אנליסטים
+כשמעט אנליסטים מכסים מניה, התחזית פחות אמינה, ולכן רכיבי האנליסטים נמשכים לכיוון 50 (נייטרלי).
+עם 10 אנליסטים ומעלה, הם נספרים במלואם. מניה עם פחות אנליסטים מהמינימום לא מדורגת.
+
+המלצה לפי ציון
+75 ומעלה: קנייה חזקה · 60 עד 75: קנייה · 45 עד 60: החזק · 30 עד 45: חלש · מתחת ל-30: הימנע
+
+מקור הנתונים: Yahoo Finance. הנתונים נשמרים במחשב ל-12 שעות כדי לחסוך זמן בסריקה הבאה.
+
+חשוב: זהו כלי עזר לסינון ומחקר, לא ייעוץ השקעות. תחזיות אנליסטים טועות לעתים קרובות,
+ו-RSI נמוך יכול גם להעיד על מניה בירידה מתמשכת. בדקו כל מניה לעומק לפני החלטה.
+"""
+
+
+def main() -> int:
+    App().mainloop()
+    return 0

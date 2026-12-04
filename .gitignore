@@ -1,2 +1,7 @@
 node_modules/
 .inventions-failed/
+__pycache__/
+.venv/
+.pytest_cache/
+stock-ranker/*.xlsx
+stock-ranker/*.csv
