@@ -152,6 +152,9 @@ class App(tk.Tk):
         act.pack(side="right", fill="both", expand=True)
         self.scan_btn = ttk.Button(act, text=T("סרוק ודרג"), style="Big.TButton", command=self.start_scan)
         self.scan_btn.pack(fill="x", pady=2)
+        self.refresh_btn = ttk.Button(act, text=T("רענן שערים עכשיו (F5)"), command=self.refresh_prices)
+        self.refresh_btn.pack(fill="x", pady=2)
+        self.bind_all("<F5>", lambda e: self.refresh_prices())
         ttk.Button(act, text=T("חשב ציון מחדש (בלי להוריד)"), command=self.rescore).pack(fill="x", pady=2)
         ttk.Button(act, text=T("ייצוא לאקסל"), command=self.export).pack(fill="x", pady=2)
         self.fresh = tk.BooleanVar(value=False)
@@ -245,7 +248,32 @@ class App(tk.Tk):
     def _auto_scan(self):
         self._auto_job = None
         if self.auto.get() and str(self.scan_btn["state"]) != "disabled":
-            self.start_scan(silent=True)
+            self.refresh_prices(silent=True)
+
+    def refresh_prices(self, silent: bool = False):
+        """Fast path: fetch only current prices (+RSI) for the stocks already scanned."""
+        if self.raw is None or self.raw.empty:
+            if not silent:
+                self.start_scan()  # nothing scanned yet: do a full scan
+            return
+        if str(self.scan_btn["state"]) == "disabled":
+            return  # a download is already running
+        self._silent = silent
+        self.scan_btn.configure(state="disabled")
+        self.refresh_btn.configure(state="disabled")
+        self.progress.configure(mode="indeterminate")
+        self.progress.start(12)
+        self._status(f"מרענן שערים של {len(self.raw)} מניות...")
+        raw, period = self.raw, self.rsi_period.get()
+
+        def work():
+            try:
+                self.q.put(("done", data.refresh_prices(raw, period)))
+            except Exception as e:
+                self.q.put(("error", str(e)))
+
+        threading.Thread(target=work, daemon=True).start()
+        self.after(150, self._poll)
 
     def start_scan(self, silent: bool = False):
         self._silent = silent
@@ -255,6 +283,7 @@ class App(tk.Tk):
             messagebox.showwarning(T("אין מה לסרוק"), T("בחרו בורסה וסקטור אחד לפחות, או הקלידו מניות"))
             return
         self.scan_btn.configure(state="disabled")
+        self.refresh_btn.configure(state="disabled")
         self._status("טוען רשימת מניות...")
         # Prices and RSI are always downloaded fresh; analyst data is reused for 12 hours
         # unless asked otherwise (it changes slowly and is the slow part of a scan).
@@ -279,6 +308,12 @@ class App(tk.Tk):
         except Exception as e:
             self.q.put(("error", str(e)))
 
+    def _end_download(self):
+        self.progress.stop()
+        self.progress.configure(mode="determinate", value=0)
+        self.scan_btn.configure(state="normal")
+        self.refresh_btn.configure(state="normal")
+
     def _poll(self):
         try:
             while True:
@@ -291,12 +326,12 @@ class App(tk.Tk):
                     self._status(f"{d}/{t}  {label}")
                 elif msg[0] == "done":
                     self.raw = msg[1]
-                    self.scan_btn.configure(state="normal")
+                    self._end_download()
                     self.rescore()
                     self._schedule_auto()
                     return
                 elif msg[0] == "error":
-                    self.scan_btn.configure(state="normal")
+                    self._end_download()
                     self._status("שגיאה")
                     self._schedule_auto()
                     if not self._silent:
@@ -315,7 +350,7 @@ class App(tk.Tk):
         self.sectors = scoring.sector_summary(self.scored)
         ranked = int(self.scored["score"].notna().sum())
         errors = int(self.raw["error"].notna().sum()) if "error" in self.raw else 0
-        msg = f"דורגו {ranked} מתוך {len(self.scored)} מניות  ·  שערים עודכנו ב-{datetime.now():%H:%M}"
+        msg = f"דורגו {ranked} מתוך {len(self.scored)} מניות  ·  שערים עודכנו ב-{datetime.now():%H:%M:%S}"
         if errors:
             failed = self.raw.loc[self.raw["error"].notna(), "ticker"].tolist()
             msg += f"  ·  לא נמצאו: {' '.join(failed[:8])}{' ...' if len(failed) > 8 else ''}"

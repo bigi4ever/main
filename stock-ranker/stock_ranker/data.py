@@ -7,6 +7,7 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 from typing import Callable
 
+import numpy as np
 import pandas as pd
 
 from .indicators import last_rsi
@@ -108,16 +109,17 @@ def collect(universe: dict[str, list[str]], rsi_period: int = 14, workers: int =
             sector, t = futs[fut]
             info = fut.result()
             close = closes.get(t)
-            price = info.get("currentPrice") or info.get("regularMarketPrice")
-            last_close = float(close.iloc[-1]) if close is not None and len(close) else None
-            currency = info.get("currency") or ("ILA" if is_tase(t) else None)
+            raw_currency = info.get("currency") or ("ILA" if is_tase(t) else None)
             targets = {k: info.get(k) for k in ("targetMeanPrice", "targetHighPrice", "targetLowPrice")}
-            price, last_close, targets, currency = normalize_units(price, last_close, targets, currency)
+            quote, _, targets, currency = normalize_units(
+                info.get("currentPrice") or info.get("regularMarketPrice"), None, targets, raw_currency)
             # The price history is downloaded fresh on every scan, while `info` may come
             # from the 12-hour cache. So the live price is the last bar of the history
             # (during trading hours Yahoo includes today's bar, ~15-20 min delayed).
-            if last_close is not None:
-                price = last_close
+            raw_last = float(close.iloc[-1]) if close is not None and len(close) else None
+            div = history_divisor(raw_last, quote, default=100 if raw_currency == "ILA" else 1)
+            price = raw_last / div if raw_last else quote
+            _, _, targets, _ = normalize_units(price, None, targets, currency)  # re-check vs final price
             error = info.get("error")
             if error is None and price is None:
                 error = "לא נמצא ב-Yahoo"
@@ -131,6 +133,7 @@ def collect(universe: dict[str, list[str]], rsi_period: int = 14, workers: int =
                 "currency": currency,
                 "price": price,
                 "price_time": _last_time(close),
+                "price_div": div,
                 "target_mean": targets["targetMeanPrice"],
                 "target_high": targets["targetHighPrice"],
                 "target_low": targets["targetLowPrice"],
@@ -147,6 +150,38 @@ def collect(universe: dict[str, list[str]], rsi_period: int = 14, workers: int =
             if progress:
                 progress(done, total, t)
     return pd.DataFrame([rows[t] for t in tickers if t in rows])
+
+
+def history_divisor(raw_last: float | None, quote: float | None, default: float) -> float:
+    """What to divide the price history by so it matches the quote's unit.
+
+    Normally Yahoo sends both in the same unit (agorot for Tel Aviv), but if
+    they disagree by ~100x, trust the quote and rescale the history.
+    """
+    if not raw_last or not quote or raw_last <= 0 or quote <= 0:
+        return default
+    return min((1, 100, 0.01), key=lambda d: abs(np.log(raw_last / d / quote)))
+
+
+def refresh_prices(raw: pd.DataFrame, rsi_period: int = 14) -> pd.DataFrame:
+    """Re-download only the price history (one batched request, a few seconds) and
+    update price, RSI and monthly change. Analyst data is kept as it is."""
+    out = raw.copy()
+    closes = fetch_closes(out["ticker"].tolist())
+    if "price_div" in out:
+        div = out["price_div"]
+    else:
+        div = out["ticker"].map(lambda t: 100 if is_tase(t) else 1)
+    for i, t in out["ticker"].items():
+        close = closes.get(t)
+        if close is None or not len(close):
+            continue  # keep the previous values if this one failed
+        close = close / float(div.get(i, 1) or 1)
+        out.at[i, "price"] = float(close.iloc[-1])
+        out.at[i, "price_time"] = _last_time(close)
+        out.at[i, "rsi"] = last_rsi(close, rsi_period)
+        out.at[i, "change_1m"] = _pct_change(close, 21)
+    return out
 
 
 def _last_time(close: pd.Series | None):

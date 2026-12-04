@@ -227,3 +227,40 @@ def test_price_is_fresh_even_when_analyst_data_is_cached(monkeypatch, tmp_path):
     assert second["price"] == 110
     assert second["target_mean"] == 120       # analyst data reused from cache
     assert second["price_time"] == idx[-1]
+
+
+def test_refresh_prices_only_updates_prices(monkeypatch, tmp_path):
+    monkeypatch.setattr(data, "CACHE_DIR", tmp_path)
+    idx = pd.date_range("2026-01-01", periods=40, freq="B")
+    level = {"AAA": 100.0, "TEVA.TA": 5000.0}  # TEVA.TA in agorot
+    info_calls = []
+    fake = types.ModuleType("yfinance")
+    fake.download = lambda tickers, **kw: pd.DataFrame(
+        {(t, "Close"): np.r_[np.linspace(level[t] * 0.8, level[t] * 0.9, 39), level[t]] for t in tickers}, index=idx)
+
+    class Ticker:
+        def __init__(self, t):
+            info_calls.append(t)
+            self.info = dict(currency="ILA" if t.endswith(".TA") else "USD", targetMeanPrice=level[t] * 1.2,
+                             recommendationMean=2, numberOfAnalystOpinions=10)
+
+    fake.Ticker = Ticker
+    monkeypatch.setitem(sys.modules, "yfinance", fake)
+    raw = data.collect({"S": ["AAA", "TEVA.TA"]}, cache_hours=0)
+    assert raw.set_index("ticker").loc["TEVA.TA", "price"] == 50.0
+    n_info = len(info_calls)
+
+    level.update(AAA=110.0, **{"TEVA.TA": 5500.0})
+    new = data.refresh_prices(raw).set_index("ticker")
+    assert len(info_calls) == n_info                  # no analyst/info requests
+    assert new.loc["AAA", "price"] == 110.0 and new.loc["TEVA.TA", "price"] == 55.0
+    assert new.loc["AAA", "target_mean"] == 120.0     # analyst data unchanged
+    assert new.loc["AAA", "rsi"] > raw.set_index("ticker").loc["AAA", "rsi"] - 1e-9
+
+
+def test_history_divisor():
+    hd = data.history_divisor
+    assert hd(5000, 50.0, 100) == 100      # history in agorot, quote in shekels
+    assert hd(50, 50.0, 100) == 1          # history already in shekels
+    assert hd(101, 100.0, 1) == 1
+    assert hd(None, 50.0, 100) == 100 and hd(5000, None, 100) == 100
