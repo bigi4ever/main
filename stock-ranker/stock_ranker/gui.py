@@ -44,20 +44,23 @@ def _make_rtl():
 T = _make_rtl()
 
 STOCK_VIEW = [  # (column, width, formatter)
-    ("rank", 55, lambda v: f"{int(v)}" if pd.notna(v) else "-"),
-    ("ticker", 70, str),
-    ("name", 190, str),
-    ("sector", 240, universe.sector_label),
-    ("score", 60, lambda v: f"{v:.1f}" if pd.notna(v) else "-"),
-    ("signal", 105, str),
-    ("price", 75, lambda v: f"{v:,.2f}" if pd.notna(v) else "-"),
-    ("target_mean", 80, lambda v: f"{v:,.2f}" if pd.notna(v) else "-"),
-    ("upside", 70, lambda v: f"{v:+.1%}" if pd.notna(v) else "-"),
-    ("rec_mean", 95, lambda v: f"{v:.2f}" if pd.notna(v) else "-"),
-    ("analysts", 70, lambda v: f"{int(v)}" if pd.notna(v) else "-"),
-    ("rsi", 55, lambda v: f"{v:.1f}" if pd.notna(v) else "-"),
-    ("rsi_zone", 90, lambda v: v or "-"),
-    ("change_1m", 85, lambda v: f"{v:+.1%}" if pd.notna(v) else "-"),
+    ("rank", 45, lambda v: f"{int(v)}" if pd.notna(v) else "-"),
+    ("ticker", 85, str),
+    ("name", 175, str),
+    ("market", 50, str),
+    ("sector", 105, lambda v: universe.SECTOR_HE.get(v, v)),
+    ("score", 50, lambda v: f"{v:.1f}" if pd.notna(v) else "-"),
+    ("signal", 85, str),
+    ("price", 70, lambda v: f"{v:,.2f}" if pd.notna(v) else "-"),
+    ("currency", 40, lambda v: report.CURRENCY.get(v, v) if isinstance(v, str) else "-"),
+    ("target_mean", 75, lambda v: f"{v:,.2f}" if pd.notna(v) else "-"),
+    ("upside", 65, lambda v: f"{v:+.1%}" if pd.notna(v) else "-"),
+    ("rec_mean", 90, lambda v: f"{v:.2f}" if pd.notna(v) else "-"),
+    ("analysts", 65, lambda v: f"{int(v)}" if pd.notna(v) else "-"),
+    ("rsi", 45, lambda v: f"{v:.1f}" if pd.notna(v) else "-"),
+    ("rsi_zone", 75, lambda v: v or "-"),
+    ("basis", 100, lambda v: v or "-"),
+    ("change_1m", 75, lambda v: f"{v:+.1%}" if pd.notna(v) else "-"),
 ]
 
 SECTOR_VIEW = [
@@ -111,12 +114,16 @@ class App(tk.Tk):
         cfg = ttk.LabelFrame(top, text=T("הגדרות"), padding=6)
         cfg.pack(side="right", fill="y", padx=8)
         self.source = tk.StringVar(value="sp500")
-        ttk.Radiobutton(cfg, text=T("כל מניות S&P 500"), value="sp500", variable=self.source).grid(row=0, column=1, sticky="e")
-        ttk.Radiobutton(cfg, text=T("מניות גדולות בלבד (מהיר)"), value="builtin", variable=self.source).grid(row=1, column=1, sticky="e")
-        ttk.Label(cfg, text=T("מניות ספציפיות:")).grid(row=2, column=1, sticky="e")
+        ttk.Radiobutton(cfg, text=T('ארה"ב: כל S&P 500'), value="sp500", variable=self.source).grid(row=0, column=1, sticky="e")
+        ttk.Radiobutton(cfg, text=T('ארה"ב: מניות גדולות (מהיר)'), value="builtin", variable=self.source).grid(row=1, column=1, sticky="e")
+        ttk.Radiobutton(cfg, text=T('בלי מניות ארה"ב'), value="none", variable=self.source).grid(row=2, column=1, sticky="e")
+        self.tase = tk.BooleanVar(value=True)
+        n_tase = sum(map(len, universe.load_tase()[0].values()))
+        ttk.Checkbutton(cfg, text=T(f'בורסת תל אביב ({n_tase} מניות)'), variable=self.tase).grid(row=3, column=1, sticky="e", pady=(2, 4))
+        ttk.Label(cfg, text=T("מניות ספציפיות:")).grid(row=4, column=1, sticky="e")
         self.tickers_entry = ttk.Entry(cfg, width=26)
-        self.tickers_entry.grid(row=3, column=0, columnspan=2, sticky="we")
-        ttk.Label(cfg, text=T("(למשל: TEVA NVDA ESLT, ריק = לפי סקטורים)"), foreground="#666").grid(row=4, column=0, columnspan=2, sticky="e")
+        self.tickers_entry.grid(row=5, column=0, columnspan=2, sticky="we")
+        ttk.Label(cfg, text=T("(למשל: NVDA TEVA.TA LUMI.TA, ריק = לפי סקטורים)"), foreground="#666").grid(row=6, column=0, columnspan=2, sticky="e")
 
         wts = ttk.LabelFrame(top, text=T("משקלים בציון"), padding=6)
         wts.pack(side="right", fill="y")
@@ -134,6 +141,9 @@ class App(tk.Tk):
         ]):
             ttk.Label(wts, text=T(label)).grid(row=r, column=1, sticky="e", padx=4)
             ttk.Spinbox(wts, from_=0 if hi == 100 else 1, to=hi, textvariable=var, width=5).grid(row=r, column=0)
+        self.allow_uncovered = tk.BooleanVar(value=False)
+        ttk.Checkbutton(wts, text=T("לדרג גם בלי אנליסטים (RSI בלבד)"), variable=self.allow_uncovered,
+                        command=self.rescore).grid(row=5, column=0, columnspan=2, sticky="e", pady=(4, 0))
 
         # Actions
         act = ttk.Frame(top, padding=6)
@@ -161,7 +171,13 @@ class App(tk.Tk):
         self.filter_box = ttk.Combobox(bar, textvariable=self.filter_sector, values=[T(ALL)], state="readonly", width=34)
         self.filter_box.pack(side="right", padx=4)
         self.filter_box.bind("<<ComboboxSelected>>", lambda e: self.fill_stocks())
-        ttk.Label(bar, text=T("סינון:")).pack(side="right")
+        ttk.Label(bar, text=T("סקטור:")).pack(side="right")
+        self.filter_market = tk.StringVar(value=T("הכול"))
+        mbox = ttk.Combobox(bar, textvariable=self.filter_market, state="readonly", width=8,
+                            values=[T("הכול"), T('ארה"ב'), T('ת"א')])
+        mbox.pack(side="right", padx=(4, 14))
+        mbox.bind("<<ComboboxSelected>>", lambda e: self.fill_stocks())
+        ttk.Label(bar, text=T("בורסה:")).pack(side="right")
         self.only_ranked = tk.BooleanVar(value=True)
         ttk.Checkbutton(bar, text=T("רק מניות עם ציון"), variable=self.only_ranked, command=self.fill_stocks).pack(side="right", padx=12)
         ttk.Label(bar, text=T("לחיצה כפולה פותחת את המניה ב-Yahoo Finance"), foreground="#666").pack(side="left", padx=4)
@@ -210,26 +226,26 @@ class App(tk.Tk):
 
     def _weights(self) -> scoring.Weights:
         return scoring.Weights(upside=self.w_upside.get(), rating=self.w_rating.get(), rsi=self.w_rsi.get(),
-                               min_analysts=self.min_analysts.get())
+                               min_analysts=self.min_analysts.get(), allow_uncovered=self.allow_uncovered.get())
 
     def start_scan(self):
         tickers = self.tickers_entry.get().upper().replace(",", " ").split()
         chosen = [s for s, v in self.sector_vars.items() if v.get()]
-        if not tickers and not chosen:
-            messagebox.showwarning(T("אין מה לסרוק"), T("בחרו לפחות סקטור אחד או הקלידו מניות"))
+        if not tickers and (not chosen or (self.source.get() == "none" and not self.tase.get())):
+            messagebox.showwarning(T("אין מה לסרוק"), T("בחרו בורסה וסקטור אחד לפחות, או הקלידו מניות"))
             return
         self.scan_btn.configure(state="disabled")
         self._status("טוען רשימת מניות...")
-        args = (tickers, chosen, self.source.get(), self.rsi_period.get(), 0 if self.fresh.get() else 12)
+        args = (tickers, chosen, self.source.get(), self.tase.get(), self.rsi_period.get(), 0 if self.fresh.get() else 12)
         threading.Thread(target=self._scan_worker, args=args, daemon=True).start()
         self.after(150, self._poll)
 
-    def _scan_worker(self, tickers, chosen, source, rsi_period, cache_hours):
+    def _scan_worker(self, tickers, chosen, source, tase, rsi_period, cache_hours):
         try:
             if tickers:
                 uni, src = {"Custom": tickers}, "רשימה אישית"
             else:
-                uni, src = universe.get_universe(source)
+                uni, src = universe.get_universe(source, tase=tase)
                 uni = {k: v for k, v in uni.items() if k in chosen}
             self.q.put(("status", f"סורק {sum(map(len, uni.values()))} מניות ({src})"))
             raw = data.collect(uni, rsi_period=rsi_period, cache_hours=cache_hours,
@@ -266,7 +282,8 @@ class App(tk.Tk):
 
     def rescore(self):
         if self.raw is None or self.raw.empty:
-            self._status("אין נתונים. סרקו קודם.")
+            if self.raw is not None:
+                self._status("אין נתונים. סרקו קודם.")
             return
         self.scored = scoring.score(self.raw, self._weights())
         self.sectors = scoring.sector_summary(self.scored)
@@ -274,7 +291,8 @@ class App(tk.Tk):
         errors = int(self.raw["error"].notna().sum()) if "error" in self.raw else 0
         msg = f"דורגו {ranked} מתוך {len(self.scored)} מניות  ·  {datetime.now():%H:%M}"
         if errors:
-            msg += f"  ·  {errors} נכשלו בהורדה"
+            failed = self.raw.loc[self.raw["error"].notna(), "ticker"].tolist()
+            msg += f"  ·  לא נמצאו: {' '.join(failed[:8])}{' ...' if len(failed) > 8 else ''}"
         self._status(msg)
         secs = sorted(self.scored["sector"].unique())
         self.filter_box.configure(values=[T(ALL)] + [T(universe.sector_label(s)) for s in secs])
@@ -290,9 +308,16 @@ class App(tk.Tk):
             return
         df = self.scored
         label = self.filter_sector.get()
+        filtered = False
         if label != T(ALL) and label in getattr(self, "_sector_by_label", {}):
             df = df[df["sector"] == self._sector_by_label[label]]
-            df = df.assign(rank=df["sector_rank"])
+            filtered = True
+        market = self.filter_market.get()
+        if market != T("הכול"):
+            df = df[df["market"].map(T) == market]
+            filtered = True
+        if filtered:  # rank within what is shown
+            df = df.assign(rank=df["score"].rank(ascending=False, method="min"))
         if self.only_ranked.get():
             df = df[df["score"].notna()]
         col, asc = self.sort_state
@@ -353,6 +378,12 @@ RSI נמוך מ-30 (מכירת יתר) נחשב הזדמנות קנייה = 100 
 
 המלצה לפי ציון
 75 ומעלה: קנייה חזקה · 60 עד 75: קנייה · 45 עד 60: החזק · 30 עד 45: חלש · מתחת ל-30: הימנע
+
+מניות בורסת תל אביב
+הרשימה נמצאת בקובץ tase_stocks.csv שבתיקיית התוכנה, ואפשר להוסיף או להסיר בו מניות.
+המחירים מוצגים בשקלים (Yahoo מדווחת באגורות, והתוכנה ממירה).
+להרבה מניות בת"א יש מעט אנליסטים ב-Yahoo. כדי לדרג גם אותן, סמנו "לדרג גם בלי אנליסטים":
+אז חלק האנליסטים בציון נייטרלי (50) וה-RSI מכריע. בעמודה "בסיס הציון" רואים על מה נשען כל ציון.
 
 מקור הנתונים: Yahoo Finance. הנתונים נשמרים במחשב ל-12 שעות כדי לחסוך זמן בסריקה הבאה.
 

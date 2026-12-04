@@ -11,6 +11,8 @@ Three components, each scored 0-100:
 
 The two analyst components are pulled toward neutral (50) when only a few
 analysts cover the stock: with N analysts, confidence = min(1, N / full_coverage).
+Stocks below min_analysts are not ranked, unless allow_uncovered is on: then
+their analyst components are neutral (50) and the RSI decides (basis "RSI בלבד").
 
 Total = weighted average of the components (weights are configurable).
 """
@@ -29,6 +31,7 @@ class Weights:
     rsi: float = 25
     full_coverage: int = 10   # analysts needed for full confidence
     min_analysts: int = 3     # fewer than this -> stock is not ranked
+    allow_uncovered: bool = False  # rank stocks without analyst coverage on RSI alone
 
 
 def _num(x) -> float:
@@ -88,13 +91,20 @@ def score(df: pd.DataFrame, w: Weights | None = None) -> pd.DataFrame:
     df["s_rsi"] = r.map(rsi_score)
     df["rsi_zone"] = r.map(rsi_zone)
 
+    covered = (n >= w.min_analysts) & df["upside"].notna()
+    if w.allow_uncovered:
+        # Not enough analysts: their part is neutral (50), so RSI decides
+        df.loc[~covered, ["s_upside", "s_rating"]] = 50.0
+
     parts = [("s_upside", w.upside), ("s_rating", w.rating), ("s_rsi", w.rsi)]
     num = sum(df[c].fillna(0) * wt for c, wt in parts)
     den = sum(df[c].notna() * wt for c, wt in parts)
     df["score"] = (num / den.replace(0, np.nan)).round(1)
 
-    eligible = (n >= w.min_analysts) & df["upside"].notna() & df["score"].notna()
+    eligible = covered | (w.allow_uncovered & df["s_rsi"].notna())
+    eligible &= df["score"].notna()
     df.loc[~eligible, "score"] = np.nan
+    df["basis"] = np.where(~eligible, "", np.where(covered, "אנליסטים + RSI", "RSI בלבד"))
     df["rank"] = df["score"].rank(ascending=False, method="min")
     df["sector_rank"] = df.groupby("sector")["score"].rank(ascending=False, method="min")
     df["signal"] = df["score"].map(signal)

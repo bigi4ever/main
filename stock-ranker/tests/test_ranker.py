@@ -127,3 +127,78 @@ def test_assign_real_sectors():
     from stock_ranker import universe
     raw = pd.DataFrame({"sector": ["Custom", "Custom", "Custom"], "yahoo_sector": ["Technology", "Energy", None]})
     assert list(universe.assign_real_sectors(raw)["sector"]) == ["Information Technology", "Energy", "Custom"]
+
+
+def test_tase_list_loads_and_merges():
+    from stock_ranker import universe
+    sectors, names = universe.load_tase()
+    all_t = [t for ts in sectors.values() for t in ts]
+    assert len(all_t) >= 40 and len(all_t) == len(set(all_t))
+    assert all(t.endswith(".TA") for t in all_t)
+    assert names["TEVA.TA"] == "טבע"
+    assert set(sectors) <= set(universe.SECTOR_HE)
+    only, desc = universe.get_universe("none", tase=True)
+    assert sum(map(len, only.values())) == len(all_t) and 'ת"א' in desc
+    both, _ = universe.get_universe("builtin", tase=True)
+    assert "AAPL" in both["Information Technology"] and "NICE.TA" in both["Information Technology"]
+    assert universe.market_of("LUMI.TA") == 'ת"א' and universe.market_of("AAPL") == 'ארה"ב'
+
+
+def test_tase_csv_is_editable(tmp_path):
+    from stock_ranker import universe
+    f = tmp_path / "t.csv"
+    f.write_text("ticker,name_he,sector\nteva,טבע,Health Care\n#X.TA,ignored,Energy\nTEVA.TA,טבע,Health Care\n", encoding="utf-8")
+    sectors, names = universe.load_tase(f)
+    assert sectors == {"Health Care": ["TEVA.TA"]}
+
+
+def test_normalize_units_agorot_and_mismatch():
+    nu = data.normalize_units
+    t = lambda m: {"targetMeanPrice": m, "targetHighPrice": None, "targetLowPrice": None}
+    p, c, tg, cur = nu(1250, 1240, t(1500), "ILA")          # both in agorot
+    assert (p, c, tg["targetMeanPrice"], cur) == (12.5, 12.4, 15.0, "ILS")
+    p, _, tg, _ = nu(1250, None, t(15), "ILA")               # target already in shekels
+    assert tg["targetMeanPrice"] == pytest.approx(15)
+    p, _, tg, cur = nu(100, None, t(120), "USD")
+    assert (p, tg["targetMeanPrice"], cur) == (100, 120, "USD")
+    assert nu(None, None, t(None), "USD")[0] is None
+
+
+def test_allow_uncovered_ranks_on_rsi():
+    raw = pd.DataFrame([
+        dict(ticker="AAA", sector="S", price=100, target_mean=130, rec_mean=1.5, analysts=20, rsi=50),
+        dict(ticker="LOW.TA", sector="S", price=10, target_mean=None, rec_mean=None, analysts=None, rsi=22),
+        dict(ticker="HIGH.TA", sector="S", price=10, target_mean=None, rec_mean=None, analysts=1, rsi=80),
+    ])
+    off = scoring.score(raw).set_index("ticker")
+    assert off["score"].notna().sum() == 1
+    on = scoring.score(raw, scoring.Weights(allow_uncovered=True)).set_index("ticker")
+    assert on["score"].notna().all()
+    assert on.loc["LOW.TA", "score"] == pytest.approx(0.75 * 50 + 0.25 * 100)
+    assert on.loc["LOW.TA", "score"] > on.loc["HIGH.TA", "score"]
+    assert on.loc["LOW.TA", "basis"] == "RSI בלבד" and on.loc["AAA", "basis"] == "אנליסטים + RSI"
+    assert on.loc["AAA", "score"] == off.loc["AAA", "score"]  # covered stocks unchanged
+
+
+def test_collect_tase_in_agorot_and_missing(monkeypatch, tmp_path):
+    monkeypatch.setattr(data, "CACHE_DIR", tmp_path)
+    idx = pd.date_range("2026-01-01", periods=60, freq="B")
+    fake = types.ModuleType("yfinance")
+    fake.download = lambda tickers, **kw: pd.DataFrame(
+        {(t, "Close"): np.linspace(1200, 1300, 60) for t in tickers if t != "NOPE.TA"}, index=idx)
+
+    class Ticker:
+        def __init__(self, t):
+            self.info = {} if t == "NOPE.TA" else dict(
+                shortName="Teva Pharm", currency="ILA", currentPrice=1300,
+                targetMeanPrice=1560, recommendationMean=2.0, numberOfAnalystOpinions=6)
+
+    fake.Ticker = Ticker
+    monkeypatch.setitem(sys.modules, "yfinance", fake)
+    raw = data.collect({"Health Care": ["TEVA.TA", "NOPE.TA"]}).set_index("ticker")
+    teva = raw.loc["TEVA.TA"]
+    assert teva["price"] == 13.0 and teva["target_mean"] == pytest.approx(15.6)
+    assert teva["currency"] == "ILS" and teva["market"] == 'ת"א' and teva["name"] == "טבע"
+    assert raw.loc["NOPE.TA", "error"] == "לא נמצא ב-Yahoo"
+    s = scoring.score(raw.reset_index()).set_index("ticker")
+    assert s.loc["TEVA.TA", "upside"] == pytest.approx(0.2)

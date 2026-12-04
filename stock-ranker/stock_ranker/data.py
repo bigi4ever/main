@@ -10,13 +10,14 @@ from typing import Callable
 import pandas as pd
 
 from .indicators import last_rsi
+from .universe import HEBREW_NAMES, is_tase, market_of
 
 CACHE_DIR = Path.home() / ".stock_ranker_cache"
 INFO_FIELDS = [
     "shortName", "sector", "industry", "currentPrice", "regularMarketPrice",
     "targetMeanPrice", "targetHighPrice", "targetLowPrice", "targetMedianPrice",
     "recommendationMean", "recommendationKey", "numberOfAnalystOpinions",
-    "marketCap", "forwardPE", "trailingPE",
+    "marketCap", "forwardPE", "trailingPE", "currency",
 ]
 
 Progress = Callable[[int, int, str], None]
@@ -108,18 +109,27 @@ def collect(universe: dict[str, list[str]], rsi_period: int = 14, workers: int =
             info = fut.result()
             close = closes.get(t)
             price = info.get("currentPrice") or info.get("regularMarketPrice")
-            if price is None and close is not None and len(close):
-                price = float(close.iloc[-1])
+            last_close = float(close.iloc[-1]) if close is not None and len(close) else None
+            currency = info.get("currency") or ("ILA" if is_tase(t) else None)
+            targets = {k: info.get(k) for k in ("targetMeanPrice", "targetHighPrice", "targetLowPrice")}
+            price, last_close, targets, currency = normalize_units(price, last_close, targets, currency)
+            if price is None:
+                price = last_close
+            error = info.get("error")
+            if error is None and price is None:
+                error = "לא נמצא ב-Yahoo"
             rows[t] = {
                 "ticker": t,
-                "name": info.get("shortName") or t,
+                "name": HEBREW_NAMES.get(t) or info.get("shortName") or t,
+                "market": market_of(t),
                 "sector": sector,
                 "industry": info.get("industry"),
                 "yahoo_sector": info.get("sector"),
+                "currency": currency,
                 "price": price,
-                "target_mean": info.get("targetMeanPrice"),
-                "target_high": info.get("targetHighPrice"),
-                "target_low": info.get("targetLowPrice"),
+                "target_mean": targets["targetMeanPrice"],
+                "target_high": targets["targetHighPrice"],
+                "target_low": targets["targetLowPrice"],
                 "rec_mean": info.get("recommendationMean"),
                 "rec_key": info.get("recommendationKey"),
                 "analysts": info.get("numberOfAnalystOpinions"),
@@ -127,7 +137,7 @@ def collect(universe: dict[str, list[str]], rsi_period: int = 14, workers: int =
                 "forward_pe": info.get("forwardPE"),
                 "rsi": last_rsi(close, rsi_period) if close is not None else None,
                 "change_1m": _pct_change(close, 21),
-                "error": info.get("error"),
+                "error": error,
             }
             done += 1
             if progress:
@@ -139,3 +149,35 @@ def _pct_change(close: pd.Series | None, days: int) -> float | None:
     if close is None or len(close) <= days:
         return None
     return float(close.iloc[-1] / close.iloc[-1 - days] - 1)
+
+
+def normalize_units(price, last_close, targets: dict, currency):
+    """Put prices and targets in the same main currency unit.
+
+    Yahoo quotes Tel Aviv stocks in agorot (currency "ILA" = 1/100 shekel);
+    we show shekels. Analyst targets are sometimes reported in shekels while
+    the price is in agorot (or the reverse), so a target ~100x off the price
+    is treated as a unit mix-up and corrected.
+    """
+    def num(x):
+        try:
+            v = float(x)
+            return v if v > 0 else None
+        except (TypeError, ValueError):
+            return None
+
+    price, last_close = num(price), num(last_close)
+    targets = {k: num(v) for k, v in targets.items()}
+    if currency == "ILA":
+        price = price / 100 if price else None
+        last_close = last_close / 100 if last_close else None
+        targets = {k: v / 100 if v else None for k, v in targets.items()}
+        currency = "ILS"
+    ref = price or last_close
+    mean = targets.get("targetMeanPrice")
+    if ref and mean:
+        ratio = mean / ref
+        factor = 0.01 if ratio > 20 else 100 if ratio < 0.05 else 1
+        if factor != 1:
+            targets = {k: v * factor if v else None for k, v in targets.items()}
+    return price, last_close, targets, currency

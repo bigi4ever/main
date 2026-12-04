@@ -5,13 +5,18 @@ import argparse
 import sys
 from datetime import datetime
 
+import pandas as pd
+
 from . import data, report, scoring, universe
 
 
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="stock_ranker", description="דירוג מניות לפי תחזיות אנליסטים ו-RSI")
     p.add_argument("--cli", action="store_true", help="הרצה בשורת פקודה במקום חלון")
-    p.add_argument("--source", choices=["sp500", "builtin"], default="sp500", help="רשימת המניות לסריקה")
+    p.add_argument("--source", choices=["sp500", "builtin", "none"], default="sp500",
+                   help='מניות ארה"ב: כל S&P 500, מניות גדולות בלבד, או בלי')
+    p.add_argument("--tase", action="store_true", help='להוסיף מניות מבורסת תל אביב (tase_stocks.csv)')
+    p.add_argument("--allow-uncovered", action="store_true", help="לדרג גם מניות בלי כיסוי אנליסטים (לפי RSI בלבד)")
     p.add_argument("--sectors", nargs="*", help='סקטורים לסריקה, למשל "Energy" "Health Care"')
     p.add_argument("--tickers", nargs="*", help="רשימת מניות ספציפית (במקום סקטורים)")
     p.add_argument("--top", type=int, default=25, help="כמה מניות להציג")
@@ -35,9 +40,13 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.tickers:
         uni = {"Custom": [t.upper() for t in args.tickers]}
+        universe.HEBREW_NAMES.update(universe.load_tase()[1])
         src = "רשימה אישית"
     else:
-        uni, src = universe.get_universe(args.source)
+        uni, src = universe.get_universe(args.source, tase=args.tase)
+        if not uni:
+            print("לא נבחרו מניות. השתמשו ב---tase או ב---source sp500/builtin")
+            return 1
         if args.sectors:
             wanted = {s.lower() for s in args.sectors}
             uni = {k: v for k, v in uni.items() if k.lower() in wanted}
@@ -54,7 +63,8 @@ def main(argv: list[str] | None = None) -> int:
     print()
     if args.tickers:
         raw = universe.assign_real_sectors(raw)
-    w = scoring.Weights(upside=args.w_upside, rating=args.w_rating, rsi=args.w_rsi, min_analysts=args.min_analysts)
+    w = scoring.Weights(upside=args.w_upside, rating=args.w_rating, rsi=args.w_rsi, min_analysts=args.min_analysts,
+                        allow_uncovered=args.allow_uncovered)
     scored = scoring.score(raw, w)
     sectors = scoring.sector_summary(scored)
 
@@ -63,13 +73,23 @@ def main(argv: list[str] | None = None) -> int:
         print(f"  {r['avg_score']:5.1f}  {universe.sector_label(r['sector']):<40} מובילה: {r['top_pick']}")
 
     print(f"\n=== {args.top} המניות המובילות ===")
-    print(f"  {'#':>3} {'סימול':<7} {'ציון':>5} {'אפסייד':>7} {'קונצנזוס':>8} {'RSI':>5}  המלצה")
+    print(f"  {'#':>3} {'סימול':<9} {'ציון':>5} {'אפסייד':>7} {'קונצנזוס':>8} {'RSI':>5}  {'המלצה':<11} חברה")
     for _, r in scored.head(args.top).iterrows():
-        if r["score"] != r["score"]:
+        if pd.isna(r["score"]):
             break
-        print(f"  {int(r['rank']):>3} {r['ticker']:<7} {r['score']:5.1f} {r['upside']:7.1%} {r['rec_mean']:8.2f} {r['rsi']:5.1f}  {r['signal']}")
+        print(f"  {int(r['rank']):>3} {r['ticker']:<9} {r['score']:5.1f} {_f(r['upside'], '7.1%')} "
+              f"{_f(r['rec_mean'], '8.2f')} {_f(r['rsi'], '5.1f')}  {r['signal']:<11} {r['name']}")
+
+    failed = scored.loc[scored["error"].notna(), "ticker"].tolist() if "error" in scored else []
+    if failed:
+        print(f"\nלא נמצאו נתונים עבור {len(failed)} מניות: {' '.join(failed)}")
 
     out = args.output or f"stock_ranking_{datetime.now():%Y%m%d_%H%M}.xlsx"
     report.export(scored, sectors, out)
     print(f"\nהדוח המלא נשמר ב: {out}")
     return 0
+
+
+def _f(v, spec: str) -> str:
+    width = int(spec.split(".")[0])
+    return format(v, spec) if pd.notna(v) else "-".rjust(width)

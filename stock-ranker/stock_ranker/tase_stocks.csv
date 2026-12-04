@@ -1,0 +1,54 @@
+ticker,name_he,sector
+LUMI.TA,בנק לאומי,Financials
+POLI.TA,בנק הפועלים,Financials
+DSCT.TA,בנק דיסקונט,Financials
+MZTF.TA,מזרחי טפחות,Financials
+FIBI.TA,הבינלאומי,Financials
+PHOE.TA,הפניקס,Financials
+HARL.TA,הראל,Financials
+CLIS.TA,כלל ביטוח,Financials
+MGDL.TA,מגדל ביטוח,Financials
+MMHD.TA,מנורה מבטחים,Financials
+NICE.TA,נייס,Information Technology
+NVMI.TA,נובה,Information Technology
+TSEM.TA,טאואר,Information Technology
+CAMT.TA,קמטק,Information Technology
+MGIC.TA,מג'יק,Information Technology
+FORTY.TA,פורמולה מערכות,Information Technology
+ONE.TA,וואן טכנולוגיות,Information Technology
+HLAN.TA,חילן,Information Technology
+MTRX.TA,מטריקס,Information Technology
+TEVA.TA,טבע,Health Care
+ESLT.TA,אלביט מערכות,Industrials
+NXSN.TA,נקסט ויז'ן,Industrials
+ELAL.TA,אל על,Industrials
+ELTR.TA,אלקטרה,Industrials
+SPEN.TA,שפיר הנדסה,Industrials
+SKBN.TA,שיכון ובינוי,Industrials
+DLEKG.TA,קבוצת דלק,Energy
+NWMD.TA,ניומד אנרג'י,Energy
+ORL.TA,בזן,Energy
+PZOL.TA,פז,Energy
+RATI.TA,רציו,Energy
+ENOG.TA,אנרג'יאן,Energy
+ENLT.TA,אנלייט,Utilities
+ORA.TA,אורמת,Utilities
+OPCE.TA,או.פי.סי אנרגיה,Utilities
+NOFR.TA,נופר אנרג'י,Utilities
+DORL.TA,דורל,Utilities
+AZRG.TA,עזריאלי,Real Estate
+MLSR.TA,מליסרון,Real Estate
+BIG.TA,ביג,Real Estate
+AMOT.TA,אמות,Real Estate
+ALHE.TA,אלוני חץ,Real Estate
+AURA.TA,אאורה,Real Estate
+BEZQ.TA,בזק,Communication Services
+PTNR.TA,פרטנר,Communication Services
+CEL.TA,סלקום,Communication Services
+SAE.TA,שופרסל,Consumer Staples
+STRS.TA,שטראוס,Consumer Staples
+RMLI.TA,רמי לוי,Consumer Staples
+FOX.TA,פוקס,Consumer Discretionary
+DLEA.TA,דלק רכב,Consumer Discretionary
+ICL.TA,כיל,Materials
+ILCO.TA,החברה לישראל,Materials

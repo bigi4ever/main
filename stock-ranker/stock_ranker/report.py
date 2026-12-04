@@ -11,21 +11,25 @@ STOCK_COLUMNS = {
     "rank": "דירוג",
     "ticker": "סימול",
     "name": "חברה",
+    "market": "בורסה",
     "sector": "סקטור",
     "sector_rank": "דירוג בסקטור",
     "score": "ציון",
     "signal": "המלצה",
     "price": "מחיר",
+    "currency": "מטבע",
     "target_mean": "יעד ממוצע",
     "upside": "אפסייד",
     "rec_mean": "קונצנזוס (1-5)",
     "analysts": "אנליסטים",
     "rsi": "RSI",
     "rsi_zone": "מצב RSI",
+    "basis": "בסיס הציון",
     "change_1m": "שינוי חודשי",
     "s_upside": "ציון אפסייד",
     "s_rating": "ציון אנליסטים",
     "s_rsi": "ציון RSI",
+    "error": "שגיאה",
 }
 
 SECTOR_COLUMNS = {
@@ -38,6 +42,8 @@ SECTOR_COLUMNS = {
     "top_pick": "המניה המובילה",
 }
 
+CURRENCY = {"ILS": "₪", "USD": "$"}
+
 PCT_COLS = {"upside", "change_1m", "median_upside"}
 
 
@@ -45,6 +51,8 @@ def to_hebrew(df: pd.DataFrame, columns: dict[str, str]) -> pd.DataFrame:
     out = df[[c for c in columns if c in df.columns]].copy()
     if "sector" in out:
         out["sector"] = out["sector"].map(sector_label)
+    if "currency" in out:
+        out["currency"] = out["currency"].map(lambda c: CURRENCY.get(c, c))
     return out.rename(columns=columns)
 
 
