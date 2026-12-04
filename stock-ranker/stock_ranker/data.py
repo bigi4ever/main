@@ -113,7 +113,10 @@ def collect(universe: dict[str, list[str]], rsi_period: int = 14, workers: int =
             currency = info.get("currency") or ("ILA" if is_tase(t) else None)
             targets = {k: info.get(k) for k in ("targetMeanPrice", "targetHighPrice", "targetLowPrice")}
             price, last_close, targets, currency = normalize_units(price, last_close, targets, currency)
-            if price is None:
+            # The price history is downloaded fresh on every scan, while `info` may come
+            # from the 12-hour cache. So the live price is the last bar of the history
+            # (during trading hours Yahoo includes today's bar, ~15-20 min delayed).
+            if last_close is not None:
                 price = last_close
             error = info.get("error")
             if error is None and price is None:
@@ -127,6 +130,7 @@ def collect(universe: dict[str, list[str]], rsi_period: int = 14, workers: int =
                 "yahoo_sector": info.get("sector"),
                 "currency": currency,
                 "price": price,
+                "price_time": _last_time(close),
                 "target_mean": targets["targetMeanPrice"],
                 "target_high": targets["targetHighPrice"],
                 "target_low": targets["targetLowPrice"],
@@ -143,6 +147,13 @@ def collect(universe: dict[str, list[str]], rsi_period: int = 14, workers: int =
             if progress:
                 progress(done, total, t)
     return pd.DataFrame([rows[t] for t in tickers if t in rows])
+
+
+def _last_time(close: pd.Series | None):
+    if close is None or not len(close):
+        return None
+    ts = pd.Timestamp(close.index[-1])
+    return ts.tz_localize(None) if ts.tzinfo else ts
 
 
 def _pct_change(close: pd.Series | None, days: int) -> float | None:

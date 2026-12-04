@@ -14,6 +14,7 @@ import pandas as pd
 from . import data, report, scoring, universe
 
 ALL = "כל הסקטורים"
+AUTO_MINUTES = 15
 
 
 def _make_rtl():
@@ -84,6 +85,7 @@ class App(tk.Tk):
         self.sectors: pd.DataFrame | None = None
         self.q: queue.Queue = queue.Queue()
         self.sort_state: tuple[str, bool] = ("rank", True)
+        self._silent = False
         self._build()
 
     # ---------- layout ----------
@@ -153,7 +155,11 @@ class App(tk.Tk):
         ttk.Button(act, text=T("חשב ציון מחדש (בלי להוריד)"), command=self.rescore).pack(fill="x", pady=2)
         ttk.Button(act, text=T("ייצוא לאקסל"), command=self.export).pack(fill="x", pady=2)
         self.fresh = tk.BooleanVar(value=False)
-        ttk.Checkbutton(act, text=T("להתעלם מנתונים שמורים"), variable=self.fresh).pack(anchor="e")
+        ttk.Checkbutton(act, text=T("להוריד מחדש גם נתוני אנליסטים"), variable=self.fresh).pack(anchor="e")
+        self.auto = tk.BooleanVar(value=False)
+        self._auto_job = None
+        ttk.Checkbutton(act, text=T(f"רענון שערים אוטומטי כל {AUTO_MINUTES} דקות"), variable=self.auto,
+                        command=self._schedule_auto).pack(anchor="e")
         self.progress = ttk.Progressbar(act, mode="determinate")
         self.progress.pack(fill="x", pady=(8, 2))
         self.status = tk.StringVar(value=T("בחרו סקטורים ולחצו 'סרוק ודרג'"))
@@ -228,7 +234,21 @@ class App(tk.Tk):
         return scoring.Weights(upside=self.w_upside.get(), rating=self.w_rating.get(), rsi=self.w_rsi.get(),
                                min_analysts=self.min_analysts.get(), allow_uncovered=self.allow_uncovered.get())
 
-    def start_scan(self):
+    def _schedule_auto(self):
+        """(Re)arm or cancel the automatic price refresh."""
+        if self._auto_job is not None:
+            self.after_cancel(self._auto_job)
+            self._auto_job = None
+        if self.auto.get() and self.raw is not None:
+            self._auto_job = self.after(int(AUTO_MINUTES * 60_000), self._auto_scan)
+
+    def _auto_scan(self):
+        self._auto_job = None
+        if self.auto.get() and str(self.scan_btn["state"]) != "disabled":
+            self.start_scan(silent=True)
+
+    def start_scan(self, silent: bool = False):
+        self._silent = silent
         tickers = self.tickers_entry.get().upper().replace(",", " ").split()
         chosen = [s for s, v in self.sector_vars.items() if v.get()]
         if not tickers and (not chosen or (self.source.get() == "none" and not self.tase.get())):
@@ -236,7 +256,10 @@ class App(tk.Tk):
             return
         self.scan_btn.configure(state="disabled")
         self._status("טוען רשימת מניות...")
-        args = (tickers, chosen, self.source.get(), self.tase.get(), self.rsi_period.get(), 0 if self.fresh.get() else 12)
+        # Prices and RSI are always downloaded fresh; analyst data is reused for 12 hours
+        # unless asked otherwise (it changes slowly and is the slow part of a scan).
+        fresh_analysts = self.fresh.get() and not silent
+        args = (tickers, chosen, self.source.get(), self.tase.get(), self.rsi_period.get(), 0 if fresh_analysts else 12)
         threading.Thread(target=self._scan_worker, args=args, daemon=True).start()
         self.after(150, self._poll)
 
@@ -270,11 +293,14 @@ class App(tk.Tk):
                     self.raw = msg[1]
                     self.scan_btn.configure(state="normal")
                     self.rescore()
+                    self._schedule_auto()
                     return
                 elif msg[0] == "error":
                     self.scan_btn.configure(state="normal")
                     self._status("שגיאה")
-                    messagebox.showerror(T("שגיאה בסריקה"), T(msg[1]))
+                    self._schedule_auto()
+                    if not self._silent:
+                        messagebox.showerror(T("שגיאה בסריקה"), T(msg[1]))
                     return
         except queue.Empty:
             pass
@@ -289,7 +315,7 @@ class App(tk.Tk):
         self.sectors = scoring.sector_summary(self.scored)
         ranked = int(self.scored["score"].notna().sum())
         errors = int(self.raw["error"].notna().sum()) if "error" in self.raw else 0
-        msg = f"דורגו {ranked} מתוך {len(self.scored)} מניות  ·  {datetime.now():%H:%M}"
+        msg = f"דורגו {ranked} מתוך {len(self.scored)} מניות  ·  שערים עודכנו ב-{datetime.now():%H:%M}"
         if errors:
             failed = self.raw.loc[self.raw["error"].notna(), "ticker"].tolist()
             msg += f"  ·  לא נמצאו: {' '.join(failed[:8])}{' ...' if len(failed) > 8 else ''}"
@@ -297,7 +323,8 @@ class App(tk.Tk):
         secs = sorted(self.scored["sector"].unique())
         self.filter_box.configure(values=[T(ALL)] + [T(universe.sector_label(s)) for s in secs])
         self._sector_by_label = {T(universe.sector_label(s)): s for s in secs}
-        self.sort_state = ("rank", True)
+        if not self._silent:  # an automatic refresh keeps the user's sort order
+            self.sort_state = ("rank", True)
         self.fill_stocks()
         self.fill_sectors()
 
@@ -385,7 +412,9 @@ RSI נמוך מ-30 (מכירת יתר) נחשב הזדמנות קנייה = 100 
 להרבה מניות בת"א יש מעט אנליסטים ב-Yahoo. כדי לדרג גם אותן, סמנו "לדרג גם בלי אנליסטים":
 אז חלק האנליסטים בציון נייטרלי (50) וה-RSI מכריע. בעמודה "בסיס הציון" רואים על מה נשען כל ציון.
 
-מקור הנתונים: Yahoo Finance. הנתונים נשמרים במחשב ל-12 שעות כדי לחסוך זמן בסריקה הבאה.
+מקור הנתונים: Yahoo Finance. השערים וה-RSI מתעדכנים בכל סריקה (ב-Yahoo יש עיכוב של כ-15 עד 20 דקות).
+נתוני האנליסטים משתנים לאט, ולכן נשמרים במחשב ל-12 שעות כדי שהסריקה תהיה מהירה.
+אפשר לסמן "רענון שערים אוטומטי" כדי שהטבלה תתעדכן לבד.
 
 חשוב: זהו כלי עזר לסינון ומחקר, לא ייעוץ השקעות. תחזיות אנליסטים טועות לעתים קרובות,
 ו-RSI נמוך יכול גם להעיד על מניה בירידה מתמשכת. בדקו כל מניה לעומק לפני החלטה.

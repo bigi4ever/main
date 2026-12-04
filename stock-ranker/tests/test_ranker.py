@@ -202,3 +202,28 @@ def test_collect_tase_in_agorot_and_missing(monkeypatch, tmp_path):
     assert raw.loc["NOPE.TA", "error"] == "לא נמצא ב-Yahoo"
     s = scoring.score(raw.reset_index()).set_index("ticker")
     assert s.loc["TEVA.TA", "upside"] == pytest.approx(0.2)
+
+
+def test_price_is_fresh_even_when_analyst_data_is_cached(monkeypatch, tmp_path):
+    """Regression: the price used to come from the 12h info cache and never refreshed."""
+    monkeypatch.setattr(data, "CACHE_DIR", tmp_path)
+    idx = pd.date_range("2026-01-01", periods=40, freq="B")
+    live = {"price": 100.0}
+    fake = types.ModuleType("yfinance")
+    fake.download = lambda tickers, **kw: pd.DataFrame(
+        {(t, "Close"): np.r_[np.full(39, 90.0), live["price"]] for t in tickers}, index=idx)
+
+    class Ticker:
+        def __init__(self, t):
+            self.info = dict(currentPrice=live["price"], targetMeanPrice=120,
+                             recommendationMean=2, numberOfAnalystOpinions=10)
+
+    fake.Ticker = Ticker
+    monkeypatch.setitem(sys.modules, "yfinance", fake)
+    first = data.collect({"S": ["AAA"]}).iloc[0]
+    assert first["price"] == 100
+    live["price"] = 110.0                     # market moved; info is now cached
+    second = data.collect({"S": ["AAA"]}).iloc[0]
+    assert second["price"] == 110
+    assert second["target_mean"] == 120       # analyst data reused from cache
+    assert second["price_time"] == idx[-1]
