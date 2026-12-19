@@ -58,6 +58,10 @@
   /* ===== 3. Bright cartoon ===== */
   #s3 .bg { filter: saturate(1.5) brightness(1.08); }
   #s3::before { content: ""; position: absolute; inset: 0; z-index: 1; background: linear-gradient(rgba(70,160,255,.55), rgba(70,160,255,0) 45%), linear-gradient(transparent 60%, rgba(30,20,60,.55)); }
+  #s3.d1 .bg { filter: saturate(1.25) brightness(.68) contrast(1.08); }
+  #s3.d1::before { background: linear-gradient(rgba(40,20,90,.55), rgba(40,20,90,0) 45%), linear-gradient(transparent 50%, rgba(20,10,45,.7)), radial-gradient(ellipse at center, transparent 45%, rgba(10,5,30,.45)); }
+  #s3.d2 .bg { filter: saturate(1.1) brightness(.5) contrast(1.15); }
+  #s3.d2::before { background: linear-gradient(rgba(25,10,60,.7), rgba(25,10,60,0) 50%), linear-gradient(transparent 40%, rgba(12,6,30,.8)), radial-gradient(ellipse at center, transparent 35%, rgba(5,2,20,.6)); }
   #s3 .wrap { position: absolute; inset: 0; z-index: 2; display: flex; flex-direction: column; align-items: center; padding-top: 34px; }
   #s3 h1 { margin: 0; font: 400 112px/1 "Lilita One", sans-serif; color: #ffcf3a; transform: rotate(-3deg); -webkit-text-stroke: 6px #2b1650; paint-order: stroke fill; text-shadow: 0 9px 0 #2b1650, 0 16px 20px rgba(0,0,0,.35); letter-spacing: .02em; }
   #s3 .sub { margin: 12px 0 22px; font: 400 24px "Secular One"; color: #fff; background: #ff5a5f; padding: 4px 18px; border-radius: 99px; box-shadow: 0 4px 0 #a32a3a; transform: rotate(-2deg); }
@@ -140,7 +144,7 @@
       <div class="fac"><svg class="shield" style="color:#8a6ad6"><use href="#sh"/></svg>אל־מתים<small>המתים קמים</small></div>
     </div>
     <div class="diff"><span>קל</span><span class="on">רגיל</span><span>קשה</span><span>מומחה</span></div>
-    <div class="cta">יאללה לקרב!</div>
+    <div class="cta">צאו למלחמה!</div>
     <div class="sec">⚔ קרב מול חבר</div>
   </div>
 </section>
@@ -164,7 +168,7 @@
 </section>
 
 <script>
-  const n = +(new URLSearchParams(location.search).get('s') || 1);
+  const q = new URLSearchParams(location.search), n = +(q.get('s') || 1); if (q.get('d')) document.getElementById('s3').classList.add('d' + q.get('d'));
   document.getElementById('s' + n).classList.add('on');
 </script>
 </body>
