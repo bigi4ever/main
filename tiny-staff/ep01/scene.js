@@ -158,8 +158,6 @@ function draw(t){
     if(after||t>21){o.m=i===2?sing('tomato',t):cheer?.7:p?.5*pulse:0;if(t>25.65&&t<26.2)o.look=i===2?[0,-.8]:[i<2?.9:-.9,0]}
     else if(!p)o.m=0;
     if(i===2&&t>25.55&&t<26.2)o.jump=30*Math.sin(cl((t-25.6)/.5)*Math.PI);let X=x,Y=1598,Z=.86;if(i===2&&t>=26.2){const q=sm((t-26.3)/.55);X=mix(x,640,q);Y=mix(1598,1180,q)-Math.sin(q*Math.PI)*190;Z=mix(.86,1.18,q)}food(k,X,Y,Z,o)});
-  // empty spot marker
-  if(t>=23.3&&t<26.2){g.setLineDash([26,24]);g.globalAlpha=.8;g.beginPath();g.roundRect(555,795,170,370,85);g.strokeStyle='#fff';g.lineWidth=9;g.stroke();g.setLineDash([]);g.globalAlpha=1}
   if(t>=26.2&&t<29)for(let i=0;i<60;i++){const r=n=>{const v=Math.sin(i*127.1+n*311.7)*43758.5;return v-Math.floor(v)},u=t-26.2;g.save();g.translate(r(1)*W,1250-r(2)*900*sm(u*2.2)+u*u*400);g.rotate(u*9*r(3));g.fillStyle=PAL[i%6];g.fillRect(-12,-8,24,16);g.restore()}
   // overlay text
   g.setTransform(1,0,0,1,0,0);
