@@ -19,24 +19,27 @@
 - **תגובה נעוצה:** Who should replace Pickle? 🍅 or 🥦
 - **קהל:** ההגדרה "Made for Kids" היא החלטה שלך לפי הקהל שאליו אתה מכוון. היא מכבה תגובות ומגבילה פרסומות.
 
+## פרק 2: `ep02/autocorrect.mp4`
+
+- **כותרת:** The guy inside your autocorrect 🦆 #shorts
+- **תיאור:** Otto is always right. Kevin is unemployed. #animation #funny #autocorrect
+- **תגובה נעוצה:** What's the worst thing autocorrect ever did to you?
+
 ## רעיונות לפרקים הבאים
 
 1. **Snooze**: עובד קטן בתוך השעון המעורר נלחם באגודל ענק.
-2. **Autocorrect**: פקיד בטלפון מחליף מילים בביטחון מלא, ותמיד טועה.
-3. **1%**: צוות הסוללה סוחב את האחוז האחרון, ואתה פותח מצלמה.
-4. **One Sock**: מה עושה מכונת הכביסה עם הגרב השנייה.
-5. **Toaster**: שני עובדים מתווכחים מתי להקפיץ. תמיד מאוחר מדי.
-6. **Traffic Light**: הוא רואה אותך ממהר, ולוחץ על אדום.
-7. **Pickle Returns**: מלפפון חדש מגיע לאודישן.
+2. **1%**: צוות הסוללה סוחב את האחוז האחרון, ואתה פותח מצלמה.
+3. **One Sock**: מה עושה מכונת הכביסה עם הגרב השנייה.
+4. **Toaster**: שני עובדים מתווכחים מתי להקפיץ. תמיד מאוחר מדי.
+5. **Traffic Light**: הוא רואה אותך ממהר, ולוחץ על אדום.
+6. **Pickle Returns**: מלפפון חדש מגיע לאודישן.
 
 ## הפקה מחדש
 
-```bash
-node render.cjs out && python3 audio.py out
-```
-
-מריצים מתוך `ep01`. נדרשים Playwright, ffmpeg ו-numpy. התנועה כולה ב-`scene.js`, והפסקול המקורי מסונתז ב-`audio.py`. מיזוג:
+נדרשים Playwright, ffmpeg ו-numpy. מריצים מתוך `tiny-staff`:
 
 ```bash
-ffmpeg -i out/video.mp4 -i out/audio.wav -c:v libx264 -crf 19 -af loudnorm=I=-14:TP=-1.5 -ar 48000 -c:a aac -b:a 192k -shortest -movflags +faststart fridge-party.mp4
+node render.cjs ep02 out && python3 ep02/audio.py out && sh pack.sh out ep02/autocorrect.mp4
 ```
+
+לפרק 1 מחליפים את `ep02` ב-`ep01` ואת שם הקובץ. הכלים המשותפים לפרקים הבאים: `lib.js` (ציור) ו-`synth.py` (סאונד).
