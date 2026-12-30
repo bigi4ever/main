@@ -74,7 +74,8 @@ add(fx,23,thud(),.8)
 for a in(23.75,):add(fx,a,noise(.05,500,3000)*np.exp(-T(.05)*60),.5)
 for f in(523,659,784,1047):x=T(.7);add(fx,26.2,np.sin(2*np.pi*f*x)*np.exp(-x*5),.12)                         # cheer sparkle
 add(fx,26.2,KK,.9);add(fx,26.5,KK,.9);add(fx,26.5,SN,.5);add(fx,26.75,SN,.5)
-for c in np.arange(29.1,30.1,.285):add(fx,c,noise(.06,500,4000)*np.exp(-T(.06)*55),.45)   # chewing
+for c in np.arange(29.1,30.1,.285):add(fx,c,noise(.13,350,3800)*np.exp(-T(.13)*22)*(.55+.45*np.sin(2*np.pi*31*T(.13))),.8)   # crunchy chewing
+x=T(.16);add(fx,30.1,np.sin(2*np.pi*np.cumsum(330-210*np.sin(np.pi*x/.16))/SR)*env(len(x),.01,.05),.4)   # gulp
 add(fx,31.42,click(),.5)
 # duck band under voices, light slap echo, limit
 e=np.convolve(np.abs(voc),np.ones(1500)/1500,'same');mus*=1-.45*np.clip(e*4,0,1)
