@@ -25,14 +25,19 @@
 - **תיאור:** Otto is always right. Kevin is unemployed. #animation #funny #autocorrect
 - **תגובה נעוצה:** What's the worst thing autocorrect ever did to you?
 
+## פרק 3: `ep03/toaster.mp4`
+
+- **כותרת:** The guys inside your toaster 🍞🔥 #shorts
+- **תיאור:** Pip says now. Burt says wait. Nobody wins. #animation #funny #toast
+- **תגובה נעוצה:** What number is your toaster on? Be honest.
+
 ## רעיונות לפרקים הבאים
 
 1. **Snooze**: עובד קטן בתוך השעון המעורר נלחם באגודל ענק.
 2. **1%**: צוות הסוללה סוחב את האחוז האחרון, ואתה פותח מצלמה.
 3. **One Sock**: מה עושה מכונת הכביסה עם הגרב השנייה.
-4. **Toaster**: שני עובדים מתווכחים מתי להקפיץ. תמיד מאוחר מדי.
-5. **Traffic Light**: הוא רואה אותך ממהר, ולוחץ על אדום.
-6. **Pickle Returns**: מלפפון חדש מגיע לאודישן.
+4. **Traffic Light**: הוא רואה אותך ממהר, ולוחץ על אדום.
+5. **Pickle Returns**: מלפפון חדש מגיע לאודישן.
 
 ## הפקה מחדש
 

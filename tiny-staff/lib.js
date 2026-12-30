@@ -30,7 +30,7 @@ function kevin(t,o){g.save();g.translate(540+o.x,o.y);g.rotate(o.rot);
   if(ch){const mx=cs*34,my=182+jaw*30; // closed lips grinding side to side
     g.beginPath();g.moveTo(mx-58,my+cs*10);g.quadraticCurveTo(mx-22,my-20,mx,my);g.quadraticCurveTo(mx+22,my+20,mx+58,my-cs*10);P(null,12);
     L([[mx-74,my-14+cs*10],[mx-64,my+16+cs*10]],8,K);L([[mx+74,my-16-cs*10],[mx+64,my+14-cs*10]],8,K);
-    for(let i=0;i<7;i++){const u=(o.chew*.55+i*.37)%1;g.save();g.translate(mx+((i*3)%7-3)*17*(1+u*1.6),my+16+u*u*190-u*36);g.rotate(u*7+i);RR(-9,-7,18,14,4,i%2?'#6cc04a':'#a8e07f',5);g.restore()}}
+    for(let i=0;i<7;i++){const u=(o.chew*.55+i*.37)%1;g.save();g.translate(mx+((i*3)%7-3)*17*(1+u*1.6),my+16+u*u*190-u*36);g.rotate(u*7+i);RR(-9,-7,18,14,4,(o.crumbs||['#a8e07f','#6cc04a'])[i%2],5);g.restore()}}
   else if(o.m>.05){E(0,185,55+30*o.m,14+62*o.m,'#6b1020',10);E(0,185+42*o.m,40,22*o.m,'#ff6f7d',0)}else{g.beginPath();if(o.smile)g.arc(0,130,85,.45,Math.PI-.45);else{g.moveTo(-55,188);g.lineTo(55,182)}P(null,11)}
   if(o.over)o.over();
   g.restore()}
