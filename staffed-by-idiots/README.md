@@ -31,6 +31,12 @@
 - **תיאור:** Pip says now. Burt says wait. Nobody wins. #animation #funny #toast
 - **תגובה נעוצה:** What number is your toaster on? Be honest.
 
+## פרק 4: `ep04/popcorn.mp4`
+
+- **כותרת:** The guy who runs your microwave 🍿 #shorts
+- **תיאור:** He had one button. Mike leaned on it. #animation #funny #popcorn
+- **תגובה נעוצה:** Be honest: do you eat the ones that didn't pop?
+
 ## רעיונות לפרקים הבאים
 
 1. **Snooze**: עובד קטן בתוך השעון המעורר נלחם באגודל ענק.

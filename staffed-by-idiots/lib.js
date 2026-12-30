@@ -30,7 +30,7 @@ function kevin(t,o){g.save();g.translate(540+o.x,o.y);g.rotate(o.rot);
   if(ch){const mx=cs*34,my=182+jaw*30; // closed lips grinding side to side
     g.beginPath();g.moveTo(mx-58,my+cs*10);g.quadraticCurveTo(mx-22,my-20,mx,my);g.quadraticCurveTo(mx+22,my+20,mx+58,my-cs*10);P(null,12);
     L([[mx-74,my-14+cs*10],[mx-64,my+16+cs*10]],8,K);L([[mx+74,my-16-cs*10],[mx+64,my+14-cs*10]],8,K);
-    for(let i=0;i<7;i++){const u=(o.chew*.55+i*.37)%1;g.save();g.translate(mx+((i*3)%7-3)*17*(1+u*1.6),my+16+u*u*190-u*36);g.rotate(u*7+i);RR(-9,-7,18,14,4,(o.crumbs||['#a8e07f','#6cc04a'])[i%2],5);g.restore()}}
+    if(!o.dry)for(let i=0;i<7;i++){const u=(o.chew*.55+i*.37)%1;g.save();g.translate(mx+((i*3)%7-3)*17*(1+u*1.6),my+16+u*u*190-u*36);g.rotate(u*7+i);RR(-9,-7,18,14,4,(o.crumbs||['#a8e07f','#6cc04a'])[i%2],5);g.restore()}}
   else if(o.m>.05){E(0,185,55+30*o.m,14+62*o.m,'#6b1020',10);E(0,185+42*o.m,40,22*o.m,'#ff6f7d',0)}else{g.beginPath();if(o.smile)g.arc(0,130,85,.45,Math.PI-.45);else{g.moveTo(-55,188);g.lineTo(55,182)}P(null,11)}
   if(o.over)o.over();
   g.restore()}
@@ -38,3 +38,5 @@ function kevin(t,o){g.save();g.translate(540+o.x,o.y);g.rotate(o.rot);
 const txt=(s,x,y,sz,c,r=0,a=1)=>{if(a<=0)return;g.save();g.translate(x,y);g.rotate(r);g.scale(a,a);g.font=`900 ${sz}px Inter`;g.textAlign='center';g.lineJoin='round';g.strokeStyle=K;g.lineWidth=sz*.26;g.strokeText(s,0,0);g.fillStyle=c;g.fillText(s,0,0);g.restore()};
 const pop=(t,a,b)=>t>=a&&t<b?back((t-a)/.15):0;
 const singer=N=>(who,t)=>{let m=0;for(const n of N)if(n.who===who&&t>=n.t-.04&&t<n.t+n.d+.1)m=Math.max(m,(n.v==='m'?.14:1)*cl((t-n.t+.04)/.07)*cl((n.t+n.d+.1-t)/.1));return m};
+// closing gag of every episode: a rubber stamp. a = slam time
+const stamp=(t,a,y=1000)=>{if(t<a)return;const u=t-a,k=1+1.6*(1-sm(u/.11));g.save();g.translate(540,y);g.rotate(-.1);g.scale(k,k);g.globalAlpha=cl(u/.06);RR(-440,-170,880,330,34,'#fff',14);RR(-416,-146,832,282,24,null,0);g.strokeStyle='#e0261f';g.lineWidth=14;g.stroke();g.textAlign='center';g.fillStyle='#e0261f';g.font='900 92px Inter';g.fillText('STAFFED BY',0,-46);g.font='900 176px Inter';g.fillText('IDIOTS',0,106);g.restore()};

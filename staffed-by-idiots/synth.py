@@ -7,7 +7,7 @@ def env(n,a=.012,r=.06):
 def band(x,lo,hi):
     F=np.fft.rfft(x);f=np.fft.rfftfreq(len(x),1/SR);F*=1/(1+np.exp(-(f-lo)/(lo*.12+1)))/(1+np.exp((f-hi)/(hi*.12)));return np.fft.irfft(F,len(x))
 FORM={'o':[(480,90,1),(850,110,.6),(2600,200,.12)],'a':[(800,110,1),(1250,130,.75),(2800,220,.3)],'m':[(230,70,1),(1000,150,.06)]}
-SIZE=dict(egg=1.15,cheese=1.05,pickle=.95,kevin=.75,tomato=1.5,gus=1.2,otto=1.3,duck=1.0,pip=1.5,burt=.8,bread=1.15,toast=.72)
+SIZE=dict(egg=1.15,cheese=1.05,pickle=.95,kevin=.75,tomato=1.5,gus=1.2,otto=1.3,duck=1.0,pip=1.5,burt=.8,bread=1.15,toast=.72,corn=1.4,hero=1.25,big=.95,mike=1.05)
 def voice(f,d,v,who,scream=0):
     t=T(d+.08);n=len(t);k=SIZE[who]
     p=f*(1-.16*np.exp(-t*38))*(1+.022*np.sin(2*np.pi*5.8*t)*np.clip((t-.18)*5,0,1))
