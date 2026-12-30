@@ -44,3 +44,14 @@
 - `fall.wav`: 346692
 - `mmm.wav`: 161004
 - `chair.wav`: 146977
+- `snore.wav`: 432996
+- `snore2.wav`: 419783
+- `yawn.wav`: 240139
+- `beep.wav`: 196567
+- `cash.wav`: 209578
+- `cricket.wav`: 164482
+- `stretch.wav`: 50904
+- `rub.wav`: 128331
+- `whirr.wav`: 415107
+- `horn.wav`: 433578
+- `step.wav`: 369639

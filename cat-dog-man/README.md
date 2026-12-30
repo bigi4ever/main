@@ -8,6 +8,12 @@
 - **תיאור:** The cat knew exactly what he was doing. #animation #funny #cat #dog
 - **תגובה נעוצה:** Would you still eat it? 🤢
 
+## `ep02/bigger-bed.mp4`
+
+- **כותרת:** I bought a BIGGER bed 🛏️😭 #shorts
+- **תיאור:** The cat has a reverse gear. #animation #funny #cat #dog
+- **תגובה נעוצה:** How much of the bed do YOU get? 👇
+
 ## הפקה מחדש
 
 מריצים מתוך `cat-dog-man`. הכלים המשותפים נמצאים ב-`../staffed-by-idiots`.
@@ -15,6 +21,8 @@
 ```bash
 node ../staffed-by-idiots/render.cjs ep01 out && python3 ep01/audio.py out && sh ../staffed-by-idiots/pack.sh out ep01/one-bite.mp4
 ```
+
+לפרק 2 מחליפים ל-`ep02` ול-`ep02/bigger-bed.mp4`. עוזר הסאונד המשותף הוא `mix.py`, וחיתוך ההקלטות נעשה ב-`cut_sfx.py`.
 
 הסאונד נבנה מהקלטות אמיתיות שבתיקייה `sfx` (כולן CC0, הרשימה ב-`sfx/SOURCES.md`) ומתזמורת דגומה. למוזיקה צריך להתקין:
 
