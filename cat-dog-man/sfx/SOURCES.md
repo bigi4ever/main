@@ -81,3 +81,11 @@
 - `pop.wav`: 434143
 - `pop2.wav`: 324529
 - `bigburp.wav`: 399764
+- `flash.wav`: 410559
+- `click.wav`: 403069
+- `wind_on.wav`: 390620
+- `buzz.wav`: 390733
+- `nail.wav`: 420105
+- `sneeze.wav`: 167642
+- `sniff.wav`: 353107
+- `sniffle.wav`: 157304

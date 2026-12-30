@@ -26,6 +26,12 @@
 - **תיאור:** It cleans EVERYTHING. #animation #funny #cat #dog
 - **תגובה נעוצה:** What would YOUR cat do with a MAX button? 🔴
 
+## `ep05/one-normal-photo.mp4`
+
+- **כותרת:** I just want ONE normal photo 📸😭 #shorts
+- **תיאור:** 213 attempts later... #animation #funny #cat #dog
+- **תגובה נעוצה:** Look at the wall in the FIRST second 👀
+
 ## הפקה מחדש
 
 מריצים מתוך `cat-dog-man`. הכלים המשותפים נמצאים ב-`../staffed-by-idiots`.
@@ -34,7 +40,7 @@
 node ../staffed-by-idiots/render.cjs ep01 out && python3 ep01/audio.py out && sh ../staffed-by-idiots/pack.sh out ep01/one-bite.mp4
 ```
 
-לפרקים האחרים מחליפים ל-`ep02` ול-`ep02/bigger-bed.mp4`, ל-`ep03` ול-`ep03/fetch.mp4`, או ל-`ep04` ול-`ep04/robot-vacuum.mp4`. עוזר הסאונד המשותף הוא `mix.py`, וחיתוך ההקלטות נעשה ב-`cut_sfx.py`.
+לפרקים האחרים מחליפים ל-`ep02` ול-`ep02/bigger-bed.mp4`, ל-`ep03` ול-`ep03/fetch.mp4`, ל-`ep04` ול-`ep04/robot-vacuum.mp4`, או ל-`ep05` ול-`ep05/one-normal-photo.mp4`. עוזר הסאונד המשותף הוא `mix.py`, וחיתוך ההקלטות נעשה ב-`cut_sfx.py`.
 
 הסאונד נבנה מהקלטות אמיתיות שבתיקייה `sfx` (כולן CC0, הרשימה ב-`sfx/SOURCES.md`) ומתזמורת דגומה. למוזיקה צריך להתקין:
 
