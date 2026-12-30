@@ -1,0 +1,17 @@
+# Cat, Dog & Man
+
+סרטון עצמאי, בלי קשר ל-Staffed By Idiots. איש אחד, כלב, חתול, וכמעט בלי מילים.
+
+## `ep01/one-bite.mp4`
+
+- **כותרת:** He just wanted ONE bite 🍔😭 #shorts
+- **תיאור:** The cat knew exactly what he was doing. #animation #funny #cat #dog
+- **תגובה נעוצה:** Would you still eat it? 🤢
+
+## הפקה מחדש
+
+מריצים מתוך `cat-dog-man`. הכלים המשותפים נמצאים ב-`../staffed-by-idiots`.
+
+```bash
+node ../staffed-by-idiots/render.cjs ep01 out && python3 ep01/audio.py out && sh ../staffed-by-idiots/pack.sh out ep01/one-bite.mp4
+```
