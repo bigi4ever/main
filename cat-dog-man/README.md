@@ -20,6 +20,12 @@
 - **תיאור:** The cat learned it from the best. #animation #funny #dog #cat
 - **תגובה נעוצה:** Be honest... have you ever done the fake throw? 👀
 
+## `ep04/robot-vacuum.mp4`
+
+- **כותרת:** Never let the cat near the POWER button 😭 #shorts
+- **תיאור:** It cleans EVERYTHING. #animation #funny #cat #dog
+- **תגובה נעוצה:** What would YOUR cat do with a MAX button? 🔴
+
 ## הפקה מחדש
 
 מריצים מתוך `cat-dog-man`. הכלים המשותפים נמצאים ב-`../staffed-by-idiots`.
@@ -28,7 +34,7 @@
 node ../staffed-by-idiots/render.cjs ep01 out && python3 ep01/audio.py out && sh ../staffed-by-idiots/pack.sh out ep01/one-bite.mp4
 ```
 
-לפרקים האחרים מחליפים ל-`ep02` ול-`ep02/bigger-bed.mp4`, או ל-`ep03` ול-`ep03/fetch.mp4`. עוזר הסאונד המשותף הוא `mix.py`, וחיתוך ההקלטות נעשה ב-`cut_sfx.py`.
+לפרקים האחרים מחליפים ל-`ep02` ול-`ep02/bigger-bed.mp4`, ל-`ep03` ול-`ep03/fetch.mp4`, או ל-`ep04` ול-`ep04/robot-vacuum.mp4`. עוזר הסאונד המשותף הוא `mix.py`, וחיתוך ההקלטות נעשה ב-`cut_sfx.py`.
 
 הסאונד נבנה מהקלטות אמיתיות שבתיקייה `sfx` (כולן CC0, הרשימה ב-`sfx/SOURCES.md`) ומתזמורת דגומה. למוזיקה צריך להתקין:
 

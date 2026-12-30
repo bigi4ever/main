@@ -72,3 +72,12 @@
 - `hmm.wav`: 275808
 - `rumble.wav`: 431390
 - `door.wav`: 173009
+- `vac.wav`: 424677
+- `hic.wav`: 38615
+- `hic2.wav`: 38615
+- `rip.wav`: 397449
+- `growl.wav`: 390852
+- `ui.wav`: 422814
+- `pop.wav`: 434143
+- `pop2.wav`: 324529
+- `bigburp.wav`: 399764
