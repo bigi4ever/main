@@ -6,7 +6,7 @@ function P(fill,lw=10){if(fill){g.fillStyle=fill;g.fill()}if(lw){g.strokeStyle=K
 const E=(x,y,rx,ry=rx,f,lw,r=0)=>{g.beginPath();g.ellipse(x,y,Math.max(0,rx),Math.max(0,ry),r,0,TAU);P(f,lw)};
 const RR=(x,y,w,h,r,f,lw)=>{g.beginPath();g.roundRect(x,y,w,h,r);P(f,lw)};
 const L=(pts,w,c)=>{g.beginPath();g.moveTo(...pts[0]);if(pts.length===3)g.quadraticCurveTo(...pts[1],...pts[2]);else pts.slice(1).forEach(p=>g.lineTo(...p));g.lineCap=g.lineJoin='round';g.strokeStyle=c;g.lineWidth=w;g.stroke()};
-const limb=(pts,w,c)=>{L(pts,w+16,K);L(pts,w,c)};
+let limb=(pts,w,c)=>{L(pts,w+16,K);L(pts,w,c)};
 function eyes(x,y,r,gap,o){for(const s of[-1,1]){const ex=x+s*gap,ey=y+(s>0?-r*.12:0);
   if(o.shut){g.beginPath();g.arc(ex,ey,r*.75,Math.PI*1.1,Math.PI*1.9);P(null,9);continue}
   E(ex,ey,r,r*(o.wide?1.12:1),'#fff',8);E(ex+o.look[0]*r*.5,ey+o.look[1]*r*.5,r*(o.wide?.24:.36),undefined,K,0);

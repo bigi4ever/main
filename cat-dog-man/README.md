@@ -15,3 +15,11 @@
 ```bash
 node ../staffed-by-idiots/render.cjs ep01 out && python3 ep01/audio.py out && sh ../staffed-by-idiots/pack.sh out ep01/one-bite.mp4
 ```
+
+הסאונד נבנה מהקלטות אמיתיות שבתיקייה `sfx` (כולן CC0, הרשימה ב-`sfx/SOURCES.md`) ומתזמורת דגומה. למוזיקה צריך להתקין:
+
+```bash
+apt-get update && apt-get install -y fluidsynth fluid-soundfont-gm
+```
+
+מראה התאורה, הפרווה והעומק נמצא ב-`ep01/look.js`.

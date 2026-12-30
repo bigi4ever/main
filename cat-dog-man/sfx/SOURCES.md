@@ -1,0 +1,46 @@
+# מקורות
+
+כל ההקלטות מתוך FSD50K (Freesound), ברישיון CC0 1.0 (נחלת הכלל). המספר הוא מזהה ההקלטה ב-freesound.org.
+
+- `meow.wav`: 110010
+- `meow2.wav`: 66515
+- `meow3.wav`: 97892
+- `whine.wav`: 118969
+- `whine2.wav`: 118967
+- `pant.wav`: 221496
+- `bark.wav`: 170015
+- `bark2.wav`: 420448
+- `burp.wav`: 399764
+- `gulp.wav`: 418853
+- `gulp2.wav`: 418853
+- `gasp.wav`: 344415
+- `gasp2.wav`: 414213
+- `sob.wav`: 343411
+- `scream.wav`: 222589
+- `scream2.wav`: 391362
+- `sigh.wav`: 411022
+- `crash.wav`: 132929
+- `glass.wav`: 156578
+- `wood.wav`: 109359
+- `wind.wav`: 407013
+- `gust.wav`: 400992
+- `bubbles.wav`: 411761
+- `bubbles2.wav`: 395280
+- `torch.wav`: 386379
+- `whoosh.wav`: 402238
+- `whoosh2.wav`: 402209
+- `whoosh3.wav`: 402204
+- `curtain.wav`: 345102
+- `cabinet.wav`: 427296
+- `bonk.wav`: 217390
+- `bonk2.wav`: 427389
+- `hork.wav`: 370710
+- `spit.wav`: 352391
+- `splat.wav`: 361030
+- `splat2.wav`: 411034
+- `plate.wav`: 418513
+- `plate2.wav`: 418523
+- `thud.wav`: 332668
+- `fall.wav`: 346692
+- `mmm.wav`: 161004
+- `chair.wav`: 146977
