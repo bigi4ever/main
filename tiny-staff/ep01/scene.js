@@ -1,5 +1,5 @@
 // Tiny Staff ep01 "Fridge Party" - deterministic: draw(t) paints the frame at t seconds.
-const DUR=27, PARTY=[[0,4],[6.5,8.5],[11,13],[17,21]], OPEN=[[4,6],[8.5,10.7],[13,22.4]];
+const DUR=32, PARTY=[[0,4],[6.5,8.5],[11,13],[17,21],[27,29]], OPEN=[[4,6],[8.5,10.7],[13,22.4],[29,31.1]];
 // who sings when; f = pitch (Hz)
 const NOTES=[];
 const bar=(t,a,b,c)=>{NOTES.push({t,d:.26,who:'egg',f:a,v:'o'},{t:t+.5,d:.26,who:'cheese',f:b,v:'o'},{t:t+1,d:.8,who:'pickle',f:c,v:'a'})};
@@ -8,7 +8,8 @@ NOTES.push({t:15,d:.3,who:'kevin',f:110,v:'o'},{t:15.5,d:.3,who:'kevin',f:131,v:
  {t:17,d:.26,who:'kevin',f:110,v:'o'},{t:17.5,d:.26,who:'kevin',f:131,v:'o'},{t:18,d:.8,who:'kevin',f:87,v:'a'},
  {t:19,d:.26,who:'kevin',f:131,v:'o'},{t:19.5,d:.26,who:'kevin',f:165,v:'o'},{t:20,d:.8,who:'kevin',f:110,v:'a'},
  {t:5.1,d:.6,who:'kevin',f:98,v:'m'},{t:9.7,d:.6,who:'kevin',f:104,v:'m'},{t:21.75,d:.6,who:'pickle',f:440,v:'a',scream:1},
- {t:24,d:.26,who:'egg',f:330,v:'o'},{t:24.5,d:.26,who:'cheese',f:392,v:'o'},{t:25.7,d:.4,who:'tomato',f:700,v:'a'});
+ {t:24,d:.26,who:'egg',f:330,v:'o'},{t:24.5,d:.26,who:'cheese',f:392,v:'o'},{t:25.7,d:.4,who:'tomato',f:700,v:'a'},
+ {t:27,d:.26,who:'egg',f:330,v:'o'},{t:27.5,d:.26,who:'cheese',f:392,v:'o'},{t:28,d:.85,who:'tomato',f:523,v:'a'},{t:30.3,d:.6,who:'kevin',f:104,v:'m'});
 for(const [i,w] of ['egg','cheese','gus','tomato'].entries())NOTES.push({t:26.25+i*.03,d:.65,who:w,f:[392,494,330,660][i],v:'a'});
 const C=document.getElementById('c'),g=C.getContext('2d'),W=1080,H=1920,TAU=Math.PI*2,K='#15131c';
 const cl=(x,a=0,b=1)=>Math.max(a,Math.min(b,x)),sm=x=>{x=cl(x);return x*x*(3-2*x)},mix=(a,b,k)=>a+(b-a)*k;
@@ -70,7 +71,7 @@ function kevin(t,o){g.save();g.translate(540+o.x,o.y);g.rotate(o.rot);
 const PAL=['#ff2f8e','#23d5ff','#ffd21f','#7dff4a','#b45cff','#ff7a1f'];
 function draw(t){
   const p=inR(PARTY,t),d=door(t),beat=t*2,bf=beat%1,bi=Math.floor(beat),pulse=p?Math.exp(-bf*5):0;
-  const caught=t>=13&&t<17,after=t>=22.7&&t<26.2,cheer=t>=26.2,dance=p||cheer;
+  const caught=t>=13&&t<17,after=t>=22.7&&t<26.2,cheer=t>=26.2&&t<27,dance=p||cheer;
   g.setTransform(1,0,0,1,0,0);g.fillStyle='#000';g.fillRect(0,0,W,H);
   // camera: quick push-ins, cut on beat
   let kOpt=null,z=1+pulse*.022,cx=540,cy=960;
@@ -79,7 +80,8 @@ function draw(t){
   if(t>=9.3&&t<10.6){const q=sm((t-9.3)/.25);z=mix(1,1.3,q);cx=mix(540,470,q);cy=mix(960,800,q)}
   if(t>=13.7&&t<15){z=1+.12*sm((t-13.7)/1.3);cy=850}
   if(t>=25&&t<26.2){z=1.12+.1*sm((t-25)/1);cx=600;cy=1080}
-  const sh=t>=23&&t<23.35?(1-(t-23)/.35)*22:t>=26.2?5:(d>0&&d<.98&&t<14?8:0);
+  if(t>=30&&t<31.1){const q=sm((t-30)/.3);z=mix(1,1.28,q);cx=mix(540,600,q);cy=mix(960,820,q)}
+  const sh=t>=23&&t<23.35?(1-(t-23)/.35)*22:cheer?5:(d>0&&d<.98&&t<14?8:0);
   cx=cl(cx,W/2/z,W-W/2/z);cy=cl(cy,H/2/z,H-H/2/z);
   g.translate(W/2+Math.sin(t*90)*sh,H/2+Math.cos(t*77)*sh);g.scale(z*(sh?1.03:1),z*(sh?1.03:1));g.translate(-cx,-cy);
   // interior
@@ -95,6 +97,7 @@ function draw(t){
     else if(t<15){const u=t-13;o.lid=(u>1.1&&u<1.25)||(u>1.45&&u<1.6)?1:.05;o.look=[u<.5?0:Math.sin(u*3)*.5,.6];o.brow=0}
     else if(t<17){o.lid=.25;o.look=[0,.7];o.smile=1;o.rot=Math.sin((t-15)*TAU)*.05;o.y=560-Math.abs(Math.sin((t-15)*TAU))*22}
     else if(t<21){o.lid=.05;o.smile=1;o.look=[Math.sin(beat*Math.PI/2),0];o.rot=Math.sin(beat*Math.PI)*.13;o.x=Math.sin(beat*Math.PI)*60;o.y=570-Math.abs(Math.sin(beat*Math.PI))*70;o.brow=-14}
+    else if(t>=29){const u=t-29;o.lid=u>1.2?.45:.15;o.look=[.25,u<.5?.2:.95];o.brow=u>1.2?16:-6;o.squint=u>1.2;o.smile=1;if(u<1.2)o.m=.07+.16*Math.abs(Math.sin(u*11));o.y=560+Math.sin(u*22)*(u<1.2?5:0)}
     else{o.lid=.2;o.look=[.25,.95];o.brow=t<21.5?-14:14;o.smile=t>21.4}
     kOpt=o;if(!p)kevin(t,o)}
   if(d<.985){const w=960*(1-d),pin=d*70;g.save();g.beginPath();g.moveTo(60,142);g.lineTo(60+w,142+pin);g.lineTo(60+w,1134-pin);g.lineTo(60,1134);g.closePath();P('#d6ecf6',12);g.clip();g.translate(60,0);g.scale(1-d,1);
@@ -124,6 +127,7 @@ function draw(t){
     if(caught){if(t<15)o.sweat=k==='egg'||k==='tomato';else if(t<16){o.look=[i%2?.9:-.9,0]}else if(k!=='pickle')o.look=[k==='egg'?.9:-.9,-.2]}
     if(t>=21&&t<22.7){o.look=k==='pickle'?[0,-.9]:[(640-[230,430,640,850][i%4])/220,-.7];if(k==='pickle')o.arm=t>21.7?1:0,o.wave=Math.sin(t*40)}
     if(after){const n=i>=4;o.look=t<23.5?[0,-.9]:t<25.05?(t>24&&t<25?[0,.1]:[0,0]):[n?0:(640-[230,430,640,850][i])/220,n?-.9:.05];if(t>25.65&&!(k==='tomato'))o.look=[0,.9]; if(k==='egg'&&t>25)o.look=[t>25.65?.4:1,t>25.65?.9:0]}
+    if(t>=29){if(k==='tomato'){o.sweat=1;o.look=t<31.1?[-.2,-.95]:[0,0];o.lean=Math.sin(t*30)*.025}else if(t>30)o.look=[i>=4?0:(640-[230,430,640,850][i])/220,i>=4?-.9:.1]}
     if(cheer)o.m=Math.max(o.m,.7);if(p&&!o.m)o.frozen=false;return o};
   food('milk',985,1150,.92,{...st('milk',3),m:p?.5*pulse:cheer?.7:0});
   food('egg',415,1180,1,st('egg',1));food('cheese',860,1184,1,st('cheese',3));
@@ -138,12 +142,12 @@ function draw(t){
   {const o=st('gus',0);o.jump*=.35;o.lit=up;const gx=205,gy=1182;o.hand=[lx-gx,ly-gy+o.jump];gus(gx,gy,o)}
   // backing singers, lower shelf
   ['tomato','broc','tomato','broc','tomato'].forEach((k,i)=>{const x=130+i*205,o=st(k,i+4);if(p){o.m=(bi%4>=2)?.55:0}
-    if(after||t>21){o.m=i===2?sing('tomato',t):cheer?.7:0;if(t>25.65&&t<26.2)o.look=i===2?[0,-.8]:[i<2?.9:-.9,0]}
+    if(after||t>21){o.m=i===2?sing('tomato',t):cheer?.7:p?.5*pulse:0;if(t>25.65&&t<26.2)o.look=i===2?[0,-.8]:[i<2?.9:-.9,0]}
     else if(!p)o.m=0;
-    if(i===2&&t>25.55&&t<26.2)o.jump=30*Math.sin(cl((t-25.6)/.5)*Math.PI);food(k,x,1598,.86,o)});
+    if(i===2&&t>25.55&&t<26.2)o.jump=30*Math.sin(cl((t-25.6)/.5)*Math.PI);let X=x,Y=1598,Z=.86;if(i===2&&t>=26.2){const q=sm((t-26.3)/.55);X=mix(x,640,q);Y=mix(1598,1180,q)-Math.sin(q*Math.PI)*190;Z=mix(.86,1.18,q)}food(k,X,Y,Z,o)});
   // empty spot marker
   if(t>=23.3&&t<26.2){g.setLineDash([26,24]);g.globalAlpha=.8;g.beginPath();g.roundRect(555,795,170,370,85);g.strokeStyle='#fff';g.lineWidth=9;g.stroke();g.setLineDash([]);g.globalAlpha=1}
-  if(cheer)for(let i=0;i<60;i++){const r=n=>{const v=Math.sin(i*127.1+n*311.7)*43758.5;return v-Math.floor(v)},u=t-26.2;g.save();g.translate(r(1)*W,1250-r(2)*900*sm(u*2.2)+u*u*400);g.rotate(u*9*r(3));g.fillStyle=PAL[i%6];g.fillRect(-12,-8,24,16);g.restore()}
+  if(t>=26.2&&t<29)for(let i=0;i<60;i++){const r=n=>{const v=Math.sin(i*127.1+n*311.7)*43758.5;return v-Math.floor(v)},u=t-26.2;g.save();g.translate(r(1)*W,1250-r(2)*900*sm(u*2.2)+u*u*400);g.rotate(u*9*r(3));g.fillStyle=PAL[i%6];g.fillRect(-12,-8,24,16);g.restore()}
   // overlay text
   g.setTransform(1,0,0,1,0,0);
   const txt=(s,x,y,sz,c,r=0,a=1)=>{g.save();g.translate(x,y);g.rotate(r);g.scale(a,a);g.font=`900 ${sz}px Inter`;g.textAlign='center';g.lineJoin='round';g.strokeStyle=K;g.lineWidth=sz*.26;g.strokeText(s,0,0);g.fillStyle=c;g.fillText(s,0,0);g.restore()};
@@ -152,6 +156,7 @@ function draw(t){
   if(q=pop(5.1,5.95))txt('hmm.',800,330,96,'#fff',.08,q);
   if(q=pop(9.7,10.5))txt('hmmmm...',760,300,92,'#fff',.08,q);
   if(q=pop(23,23.7))txt('CRUNCH',540,620,190,'#ffe03a',-.1,q);
+  if(q=pop(30.3,31))txt('hmmmm...',760,300,92,'#fff',.08,q);
   if(q=pop(25.7,26.2))txt('baa?',560,1310,84,'#fff',-.05,q);
 }
 window.META={DUR,PARTY,OPEN,NOTES};

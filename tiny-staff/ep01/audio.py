@@ -28,7 +28,8 @@ def voice(f,d,v,who,scream=0):
     return x*env(n)
 for q in M['NOTES']:
     g=dict(egg=.5,cheese=.5,pickle=.72,kevin=.85,tomato=.55,gus=.4)[q['who']]
-    if q['t']>26:g*=.6
+    if 26<q['t']<27:g*=.6
+    if q['t']==28:g=.75
     add(voc,q['t'],voice(q['f'],q['d'],q['v'],q['who'],q.get('scream')),g)
     if q['v']=='o':add(voc,q['t']+q['d']+.03,band(rng.normal(size=int(.03*SR)),600,3500)*np.exp(-T(.03)*150),.25)
 # --- band: kick / snap / hat / bouncy bass / organ stabs, 120 bpm
@@ -65,13 +66,16 @@ for a,b in M['PARTY']:hum[(t>=a)&(t<b)]=0
 fx+=hum[:N]
 for a in(13.9,14.25,14.65):add(fx,a+.2,click(),.12)            # awkward blinks
 for c in np.arange(9.2,10.6,.22):x=T(.07);add(fx,c,np.sin(2*np.pi*(700+500*x/.07)*x)*env(len(x),.005,.03),.09)  # egg wobble squeaks
-x=T(.5);add(fx,21.02,np.sin(2*np.pi*np.cumsum(70+25*np.sin(2*np.pi*7*x))/SR)*(1+.6*np.sin(2*np.pi*23*x))*env(len(x),.05,.2),.4)  # tummy
+x=T(.5)
+for a in(21.02,29.65):add(fx,a,np.sin(2*np.pi*np.cumsum(70+25*np.sin(2*np.pi*7*x))/SR)*(1+.6*np.sin(2*np.pi*23*x))*env(len(x),.05,.2),.4)  # tummy
 x=T(.35);add(fx,21.95,np.sin(2*np.pi*np.cumsum(300+1400*(x/.35)**2)/SR)*env(len(x),.01,.1),.25)               # yoink
 for k in range(16):add(fx,23+rng.random()*.09+k*.018,noise(.035,700,7500)*np.exp(-T(.035)*70),1.5*np.exp(-k*.13))   # CRUNCH
 add(fx,23,thud(),.8)
 for a in(23.75,):add(fx,a,noise(.05,500,3000)*np.exp(-T(.05)*60),.5)
 for f in(523,659,784,1047):x=T(.7);add(fx,26.2,np.sin(2*np.pi*f*x)*np.exp(-x*5),.12)                         # cheer sparkle
 add(fx,26.2,KK,.9);add(fx,26.5,KK,.9);add(fx,26.5,SN,.5);add(fx,26.75,SN,.5)
+for c in np.arange(29.1,30.1,.285):add(fx,c,noise(.06,500,4000)*np.exp(-T(.06)*55),.45)   # chewing
+add(fx,31.42,click(),.5)
 # duck band under voices, light slap echo, limit
 e=np.convolve(np.abs(voc),np.ones(1500)/1500,'same');mus*=1-.45*np.clip(e*4,0,1)
 wet=np.zeros(N)
