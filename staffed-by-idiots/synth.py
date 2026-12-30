@@ -1,4 +1,4 @@
-"""Shared synth kit for Tiny Staff episodes (from ep01)."""
+"""Shared synth kit for Staffed By Idiots episodes (from ep01)."""
 import numpy as np
 SR=44100;rng=np.random.default_rng(7)
 T=lambda d:np.arange(int(d*SR))/SR

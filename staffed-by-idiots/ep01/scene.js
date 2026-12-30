@@ -1,4 +1,4 @@
-// Tiny Staff ep01 "Fridge Party" - deterministic: draw(t) paints the frame at t seconds.
+// Staffed By Idiots ep01 "Fridge Party" - deterministic: draw(t) paints the frame at t seconds.
 const DUR=32, PARTY=[[0,4],[6.5,8.5],[11,13],[17,21],[27,29]], OPEN=[[4,6],[8.5,10.7],[13,22.4],[29,31.1]];
 // who sings when; f = pitch (Hz)
 const NOTES=[];

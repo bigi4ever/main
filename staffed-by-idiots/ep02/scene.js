@@ -1,4 +1,4 @@
-// Tiny Staff ep02 "Autocorrect" - deterministic: draw(t).
+// Staffed By Idiots ep02 "Autocorrect" - deterministic: draw(t).
 const DUR=30.5;
 // shots: M = chat + Otto's office, K = Kevin in bed, B = the boss
 const SHOTS=[[0,'M'],[5.6,'K'],[7.4,'M'],[11.2,'K'],[12.6,'M'],[17,'K'],[18.3,'B'],[21.3,'K'],[23,'M'],[27.3,'K'],[28.5,'M']];

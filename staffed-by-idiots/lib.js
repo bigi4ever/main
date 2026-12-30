@@ -1,4 +1,4 @@
-// Shared drawing kit for Tiny Staff episodes (from ep01).
+// Shared drawing kit for Staffed By Idiots episodes (from ep01).
 const C=document.getElementById('c'),g=C.getContext('2d'),W=1080,H=1920,TAU=Math.PI*2,K='#15131c';
 const cl=(x,a=0,b=1)=>Math.max(a,Math.min(b,x)),sm=x=>{x=cl(x);return x*x*(3-2*x)},mix=(a,b,k)=>a+(b-a)*k;
 const back=x=>{x=cl(x);const c=2.2;return 1+(c+1)*(x-1)**3+c*(x-1)**2};

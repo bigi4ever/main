@@ -1,4 +1,4 @@
-// Tiny Staff ep03 "Toaster" - deterministic: draw(t).
+// Staffed By Idiots ep03 "Toaster" - deterministic: draw(t).
 const DUR=30.6;
 const SHOTS=[[0,'T'],[3.6,'X'],[5.1,'T'],[6.4,'X'],[7.7,'T'],[19.3,'X'],[24,'T']]; // T inside, X kitchen
 const POPS=[3.4,6.2,19.05],LANDS=[.75,5.35,7.95,24.3,27.3],GOLD=12,BURN=14.6;

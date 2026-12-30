@@ -1,16 +1,16 @@
-# Tiny Staff
+# Staffed By Idiots
 
 ערוץ Shorts מצויר, כמעט בלי מילים: עובדים זעירים וכושלים שמפעילים בסתר את החפצים בבית.
 
 ## העלאת הערוץ
 
-- **שם:** Tiny Staff
-- **Handle:** ‎@TinyStaff ו-‎@TheTinyStaff תפוסים. ‎@TinyStaffShorts החזיר "לא נמצא" בבדיקה, ולכן כנראה פנוי. YouTube יאשר בזמן היצירה.
+- **שם:** Staffed By Idiots
+- **Handle:** ‎@StaffedByIdiots. בבדיקה לא נמצא ערוץ כזה, ולכן כנראה פנוי. YouTube יאשר בזמן היצירה.
 - **תמונת פרופיל:** `avatar.png`, **באנר:** `banner.png`
 - **תיאור:**
 
 > Your fridge light doesn't turn itself on. Gus does it. He is very tired.
-> Original cartoons about the tiny idiots who secretly run your house. New shorts every week.
+> Original cartoons about the tiny staff who secretly run your house. They are doing their best. It is not enough. New shorts every week.
 
 ## פרק 1: `ep01/fridge-party.mp4`
 
@@ -21,7 +21,7 @@
 
 ## פרק 2: `ep02/autocorrect.mp4`
 
-- **כותרת:** The guy inside your autocorrect 🦆 #shorts
+- **כותרת:** I'm a duck today 🦆 #shorts
 - **תיאור:** Otto is always right. Kevin is unemployed. #animation #funny #autocorrect
 - **תגובה נעוצה:** What's the worst thing autocorrect ever did to you?
 
@@ -41,7 +41,7 @@
 
 ## הפקה מחדש
 
-נדרשים Playwright, ffmpeg ו-numpy. מריצים מתוך `tiny-staff`:
+נדרשים Playwright, ffmpeg ו-numpy. מריצים מתוך `staffed-by-idiots`:
 
 ```bash
 node render.cjs ep02 out && python3 ep02/audio.py out && sh pack.sh out ep02/autocorrect.mp4
