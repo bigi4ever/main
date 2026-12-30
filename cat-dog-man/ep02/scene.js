@@ -105,6 +105,7 @@ crash(t,u){room();lamp(1050);const A=.4,C=2.85,D=3.1,JC=3.75,JD=3.95,LEAP=5.95;b
   if(cu>0&&cu<1){const[x,y]=jump(cu,[30,BK[1]+50],[285,by-20],260);cat(x,y,.52,{t,big:1,lid:0,rot:.2})}if(du>0&&du<1){const[x,y]=jump(du,[790,BK[1]+50],[515,by-20],260);dog(x,y,.52,{t,flap:.8,m:.6,big:1,rot:-.2})}
   if(u<A)fallMan(mix(410,400,u/A),mix(-300,1700,(u/A)**2),.15,t,.62);else if(u<1.6)for(let i=0;i<12;i++){const v=u-A,x=400+(R(i,1)-.5)*620,y=40+R(i,2)*300+v*v*2600;if(y<1850)RR(x,y,34,26,5,'#6a70b0',8)}
   if(lp>0){const q=1-(1-lp)**2;man(mix(400,540,lp),mix(by,560,q),mix(.62,.78,lp),{t,rot:.0001,legs:0,look:[0,-.4+lp*.8],mk:1.6,wide:1,l:[-190,-330],lh:1,r:[190,-330]})}
+  if(u>1.95&&u<3.7)zzz(480,1390,t,.8);if(u>4.6&&u<LEAP)zzz(570,1490,t,.7);
   poof(400,1780,(u-A)/.6)}
 };
 // camera: [time, zoom, x, y] keys per scene
