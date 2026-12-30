@@ -14,6 +14,12 @@
 - **תיאור:** The cat has a reverse gear. #animation #funny #cat #dog
 - **תגובה נעוצה:** How much of the bed do YOU get? 👇
 
+## `ep03/fetch.mp4`
+
+- **כותרת:** NEVER fake throw a ball 🎾😭 #shorts
+- **תיאור:** The cat learned it from the best. #animation #funny #dog #cat
+- **תגובה נעוצה:** Be honest... have you ever done the fake throw? 👀
+
 ## הפקה מחדש
 
 מריצים מתוך `cat-dog-man`. הכלים המשותפים נמצאים ב-`../staffed-by-idiots`.
@@ -22,7 +28,7 @@
 node ../staffed-by-idiots/render.cjs ep01 out && python3 ep01/audio.py out && sh ../staffed-by-idiots/pack.sh out ep01/one-bite.mp4
 ```
 
-לפרק 2 מחליפים ל-`ep02` ול-`ep02/bigger-bed.mp4`. עוזר הסאונד המשותף הוא `mix.py`, וחיתוך ההקלטות נעשה ב-`cut_sfx.py`.
+לפרקים האחרים מחליפים ל-`ep02` ול-`ep02/bigger-bed.mp4`, או ל-`ep03` ול-`ep03/fetch.mp4`. עוזר הסאונד המשותף הוא `mix.py`, וחיתוך ההקלטות נעשה ב-`cut_sfx.py`.
 
 הסאונד נבנה מהקלטות אמיתיות שבתיקייה `sfx` (כולן CC0, הרשימה ב-`sfx/SOURCES.md`) ומתזמורת דגומה. למוזיקה צריך להתקין:
 
