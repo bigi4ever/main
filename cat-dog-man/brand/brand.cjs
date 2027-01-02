@@ -8,9 +8,9 @@ const rays=(x,y,a,b,r,n)=>{g.fillStyle=a;g.fillRect(0,0,${w},${h});g.fillStyle=b
 await shot(800,800,rays=>{rays(400,430,'#ff7a4f','#ff9166',900,20);glow(400,420,480,'rgba(255,245,190,.75)');
   dog(640,905,.98,{t:.3,rot:.0001,tongue:1,big:1,look:[-.5,-.3],tail:0});man(360,960,1.18,{t:.3,rot:.0001,look:[0,-.85],lid:.35,mk:-.8,tears:0});cat(352,372,.74,{t:0,rot:.0001,lid:.45,look:[0,.1],tail:1})},'avatar.png');
 await shot(2560,1440,rays=>{rays(1280,760,'#ff7a4f','#ff8a5e',2000,36);glow(1280,720,1100,'rgba(255,240,180,.65)');
-  const y=905;cat(665,y,.84,{t:0,rot:.0001,lid:.45,look:[.4,0],tail:0});dog(1915,y+5,.7,{t:.3,rot:.0001,tongue:1,big:1,look:[-.6,-.1],tail:0});
+  const y=905;cat(665,y,.84,{t:0,rot:.0001,lid:.45,look:[.4,0],tail:0});man(1915,y+152,.78,{t:.3,rot:.0001,look:[-.75,.35],lid:.35,mk:-.8});
   g.beginPath();g.rect(0,y-4,2560,900);g.fillStyle='#e0553a';g.fill();L([[-20,y-4],[2580,y-4]],14,K);
   txt('HUMAN LOSES',1290,650,114,'#fff',-.02);txt('AGAIN',1290,782,136,'#ffe03a',-.02);
   RR(950,808,680,92,22,'#1d2238',10);g.textAlign='center';g.font='900 50px Inter';g.fillStyle='#fff';g.fillText('PETS',1070,872);g.fillText('HUMAN',1492,872);g.font='900 70px Inter';g.fillStyle='#ff5a4f';g.fillText('5 : 0',1265,879);
-  man(1280,1440,.8,{t:.3,rot:.0001,look:[0,-1],lid:.3,mk:-.8})},'banner.png');
+  dog(1280,1440,.75,{t:.3,rot:.0001,tongue:1,big:1,look:[0,-.7],tail:0})},'banner.png');
 await b.close()})();
