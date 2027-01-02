@@ -1,4 +1,8 @@
-# Cat, Dog & Man
+# Human Loses Again
+
+ערוץ הסרטונים של האיש, החתול והכלב. כתובת: `@HumanLosesAgain`. תמונת הפרופיל והבאנר נמצאים ב-`brand` (בנייה: `node brand/brand.cjs`, שם גם מעדכנים את התוצאה בבאנר).
+
+**תיאור הערוץ:** One man. One cat. One dog. He has never won. Not once. New cartoon every week.
 
 סרטון עצמאי, בלי קשר ל-Staffed By Idiots. איש אחד, כלב, חתול, וכמעט בלי מילים.
 
